@@ -2,10 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=1280">
   <meta name="theme-color" content="#111111">
   <title>Sonaris-KV</title>
-  <link rel="stylesheet" href="styles.css?v=96">
+  <link rel="stylesheet" href="styles.css?v=97">
+  <link rel="stylesheet" href="tv.css?v=1">
 </head>
 <body>
   <main id="app-shell" class="app is-connect-screen">
@@ -44,7 +45,7 @@
       <form id="connect-form" class="connect-form">
         <div class="connect-intro">
           <p class="connect-intro-eyebrow">SONARIS-KV · NAVIDROME</p>
-          <h1>Tu música, en tu escritorio.</h1>
+          <h1>Tu música, en la gran pantalla.</h1>
           <p>Conéctate a tu servidor y disfruta de toda tu biblioteca.</p>
         </div>
         <label for="server-url"><img class="connect-field-icon" src="assets/icons/server.svg?v=3" alt="" aria-hidden="true">Dirección del servidor</label>
@@ -178,17 +179,6 @@
         <span id="playback-time" class="playback-time">0:00</span>
       </div>
       <div class="player-extras">
-        <div class="volume-control">
-          <button id="volume-mute" class="player-mode" type="button" aria-label="Silenciar" aria-pressed="false">
-            <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 10v4h4l5 4V6l-5 4z"/>
-              <path class="volume-wave" d="M16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/>
-              <path class="volume-muted-mark" d="m16 9 5 6m0-6-5 6"/>
-            </svg>
-          </button>
-          <label class="sr-only" for="volume-control">Volumen</label>
-          <input id="volume-control" type="range" min="0" max="100" value="50" aria-label="Volumen">
-        </div>
         <button id="queue-open" class="player-mode" type="button" aria-label="Abrir cola">
           <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h7m3-3 6 3-6 3z"/></svg>
         </button>
@@ -246,9 +236,7 @@
   <section id="playlist-picker" class="overlay-panel" aria-label="Añadir canción a playlist" hidden>
     <div class="overlay-card">
       <div class="overlay-heading"><h2>Añadir a playlist</h2><button id="playlist-picker-close" type="button">Cerrar</button></div>
-      <label for="playlist-picker-select">Playlist</label>
-      <select id="playlist-picker-select"></select>
-      <button id="playlist-picker-confirm" class="primary-button" type="button">Añadir canción</button>
+      <div id="playlist-picker-list" class="playlist-picker-list"></div>
       <p id="playlist-picker-message" role="status"></p>
     </div>
   </section>
@@ -271,20 +259,21 @@
       <p id="playlist-delete-error" role="status"></p>
     </div>
   </section>
+  <script src="$WEBAPIS/webapis/webapis.js"></script>
   <script src="js/login-storage.js?v=1"></script>
   <script src="js/subsonic-api.js?v=10"></script>
   <script src="js/lyrics.js?v=1"></script>
-  <script src="js/listen.js?v=11"></script>
-  <script src="js/player.js?v=18"></script>
+  <script src="js/listen.js?v=12"></script>
+  <script src="js/player.js?v=19"></script>
   <script src="js/ritmo.js?v=9"></script>
   <script src="js/social.js?v=4"></script>
   <script src="js/wrapped-insights.js?v=2"></script>
-  <script src="js/wrapped-card.js?v=3"></script>
-  <script src="js/wrapped-stories.js?v=9"></script>
-  <script src="js/wrapped-admin.js?v=3"></script>
-  <script src="js/listen-view.js?v=19"></script>
+  <script src="js/wrapped-stories.js?v=10"></script>
+  <script src="js/wrapped-admin.js?v=4"></script>
+  <script src="js/listen-view.js?v=20"></script>
   <script src="js/playlists-view.js?v=1"></script>
-  <script src="js/app.js?v=80"></script>
+  <script src="js/app.js?v=81"></script>
   <script src="js/tabs-reveal.js?v=1"></script>
+  <script src="js/tv-nav.js?v=1"></script>
 </body>
 </html>

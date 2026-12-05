@@ -441,51 +441,6 @@ test('seeking to a lyric timestamp converts seconds to audio seconds and respect
   assert.deepEqual(fixture.seekCalls, [42.35]);
 });
 
-test('volume control adjusts playback and mute restores the previous level', () => {
-  const fixture = createPlayer();
-  const api = {
-    streamUrl(id) { return 'https://music.example.test/rest/stream.view?id=' + id; },
-    scrobble() { return Promise.resolve(); }
-  };
-  fixture.player.play({ id: 'song-volume', title: 'Volume test', duration: 180 }, api);
-  const slider = fixture.element('volume-control');
-  const mute = fixture.element('volume-mute');
-  slider.value = '37';
-  slider.dispatch('input');
-  assert.equal(fixture.audio.volume, 0.37);
-  assert.equal(fixture.volumeCalls[fixture.volumeCalls.length - 1], 37);
-
-  mute.click();
-  assert.equal(fixture.volumeCalls[fixture.volumeCalls.length - 1], 0);
-  assert.equal(mute.getAttribute('aria-pressed'), 'true');
-  mute.click();
-  assert.equal(fixture.volumeCalls[fixture.volumeCalls.length - 1], 37);
-  assert.equal(mute.getAttribute('aria-pressed'), 'false');
-});
-
-test('volume defaults to 50 percent and persists independently for each account', () => {
-  const storedValues = Object.create(null);
-  const localStorage = {
-    getItem(key) { return Object.prototype.hasOwnProperty.call(storedValues, key) ? storedValues[key] : null; },
-    setItem(key, value) { storedValues[key] = value; }
-  };
-  const firstLogin = createPlayer(null, localStorage);
-  const firstSlider = firstLogin.element('volume-control');
-  assert.equal(firstSlider.value, '50');
-  assert.equal(firstLogin.audio.volume, 0.5);
-  firstLogin.player.setVolumePreferenceContext('https://music.example.test', 'Alice');
-  firstSlider.value = '37';
-  firstSlider.dispatch('input');
-
-  const returningLogin = createPlayer(null, localStorage);
-  returningLogin.player.setVolumePreferenceContext('https://music.example.test/', 'Alice');
-  assert.equal(returningLogin.element('volume-control').value, '37');
-
-  const separateAccount = createPlayer(null, localStorage);
-  separateAccount.player.setVolumePreferenceContext('https://music.example.test', 'Bob');
-  assert.equal(separateAccount.element('volume-control').value, '50');
-});
-
 test('Ritmo synchronization can seek and mirror a host pause without unlocking guest controls', () => {
   const fixture = createPlayer();
   const api = {

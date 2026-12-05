@@ -1,0 +1,54 @@
+/* Ajustes para la televisión. Se cargan después de styles.css y solo añaden lo
+   que cambia: foco visible a distancia, nada que dependa del ratón y menos
+   efectos costosos. La vista es de 1280 px de ancho y la TV la amplía. */
+
+html { scroll-behavior: auto; }
+body { cursor: default; }
+
+/* Foco: tiene que verse desde el sofá, en cualquier control. */
+button:focus, input:focus, textarea:focus, summary:focus, [tabindex="0"]:focus,
+.app:not(.is-connect-screen) button:focus,
+.app:not(.is-connect-screen) input:focus,
+.app:not(.is-connect-screen) ~ .overlay-panel button:focus,
+.app:not(.is-connect-screen) ~ .overlay-panel input:focus,
+.stories button:focus {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px rgba(var(--tone), .55);
+}
+/* Campo con el teclado abierto. */
+input[data-tv-field]:not([readonly]),
+textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
+
+/* Sin ratón: las filas se recorren con el foco. */
+.carousel-controls { display: none !important; }
+.home-row { scrollbar-width: none; }
+.home-row::-webkit-scrollbar { display: none; }
+.playlist-card-actions { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
+
+/* Margen de seguridad para pantallas que recortan los bordes. */
+.app { padding-left: max(24px, 2vw); padding-right: max(24px, 2vw); }
+.app:not(.is-connect-screen) .library-content { padding-bottom: 150px; }
+
+/* La barra de reproducción sin el volumen, que lo lleva el mando. */
+.app:not(.is-connect-screen) .player-extras { justify-content: flex-end; }
+
+/* Elegir playlist con botones. */
+.playlist-picker-list { display: grid; gap: .5rem; max-height: 50vh; overflow-y: auto; padding: 10px; }
+.playlist-picker-option { min-height: 48px; text-align: left; padding: 0 1rem; }
+
+/* Los televisores mueven mal los desenfoques y las animaciones permanentes. */
+.app .player-bar, .overlay-panel, .app.is-connect-screen .connect-form,
+.app.is-connect-screen .social-profile-setup { backdrop-filter: none !important; }
+.app:not(.is-connect-screen) .player-bar::before { display: none; }
+.connect-gallery-sparkles, .connect-gallery-equalizer { display: none !important; }
+.app.is-connect-screen .connect-gallery-image { animation: none !important; }
+
+/* Wrapped: las historias se manejan con las flechas. */
+.stories-option:focus { transform: scale(1.03); }
+
+/* Editor de playlist en una columna: arriba y abajo recorren los campos. */
+#playlist-editor .overlay-card label { display: block; margin: .75rem 0 .35rem; }
+#playlist-editor .overlay-card input,
+#playlist-editor .overlay-card textarea { display: block; width: 100%; box-sizing: border-box; }
+#playlist-editor-save { display: block; margin-top: 1rem; }

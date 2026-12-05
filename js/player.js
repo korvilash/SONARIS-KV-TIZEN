@@ -24,8 +24,6 @@
   var fullCover = document.getElementById('full-player-cover');
   var fullPlayButton = document.getElementById('full-toggle');
   var fullSeekBar = document.getElementById('full-seek');
-  var volumeButton = document.getElementById('volume-mute');
-  var volumeSlider = document.getElementById('volume-control');
   var repeatOneMark = document.getElementById('repeat-one-mark');
   var lyricsContent = document.getElementById('lyrics-content');
   var transcodeButton = document.getElementById('transcode-button');
@@ -38,8 +36,6 @@
   var shuffleBaseQueue = null;
   var shuffle = false;
   var repeat = 'off';
-  var volume = Number(volumeSlider.value) / 100;
-  var previousVolume = volume || 0.8;
   var activeSeekBar = null;
   var playbackLocked = false;
   var synchronizedPlayback = null;
@@ -71,7 +67,6 @@
   var plainLyrics = '';
   var lyricNodes = [];
   var activeLyricIndex = -1;
-  var volumePreferenceKey = null;
 
   function setMessage(text) {
     if (playbackMessageTimer !== null) {
@@ -93,66 +88,6 @@
       button.setAttribute('aria-label', isPlaying ? 'Pausar' : 'Reproducir');
       button.setAttribute('title', isPlaying ? 'Pausar' : 'Reproducir');
     });
-  }
-
-  function updateVolumeControls() {
-    var isMuted = volume === 0;
-    volumeSlider.value = String(Math.round(volume * 100));
-    volumeSlider.style.setProperty('--volume-progress', volume * 100 + '%');
-    volumeButton.setAttribute('aria-label', isMuted ? 'Activar sonido' : 'Silenciar');
-    volumeButton.setAttribute('aria-pressed', String(isMuted));
-    volumeButton.setAttribute('data-muted', String(isMuted));
-    volumeButton.setAttribute('title', isMuted ? 'Activar sonido' : 'Silenciar');
-  }
-
-  function warnVolumePreference(error) {
-    if (root.console && typeof root.console.warn === 'function') {
-      root.console.warn('No se pudo guardar la preferencia de volumen.', error);
-    }
-  }
-
-  function setVolume(value) {
-    var nextVolume = Math.max(0, Math.min(1, Number(value) / 100));
-    if (!isFinite(nextVolume)) return;
-    if (nextVolume > 0) previousVolume = nextVolume;
-    volume = nextVolume;
-    audio.volume = volume;
-    updateVolumeControls();
-    if (volumePreferenceKey) {
-      try {
-        root.localStorage.setItem(volumePreferenceKey, String(Math.round(volume * 100)));
-      } catch (error) {
-        volumePreferenceKey = null;
-        warnVolumePreference(error);
-      }
-    }
-  }
-
-  function setVolumePreferenceContext(serverUrl, username) {
-    var normalizedServer = String(serverUrl || '').trim().replace(/\/+$/, '');
-    var normalizedUsername = String(username || '').trim();
-    if (!normalizedServer || !normalizedUsername) {
-      volumePreferenceKey = null;
-      warnVolumePreference(new Error('Se requiere el servidor y el usuario para cargar el volumen guardado.'));
-      setVolume(50);
-      return;
-    }
-
-    volumePreferenceKey = 'sonaris-kv.volume.v1.' +
-      encodeURIComponent(normalizedServer) + '.' + encodeURIComponent(normalizedUsername);
-    try {
-      if (!root.localStorage) throw new Error('El almacenamiento local no está disponible.');
-      var savedVolume = root.localStorage.getItem(volumePreferenceKey);
-      var parsedVolume = savedVolume === null ? 50 : Number(savedVolume);
-      if (!isFinite(parsedVolume) || parsedVolume < 0 || parsedVolume > 100) {
-        parsedVolume = 50;
-      }
-      setVolume(parsedVolume);
-    } catch (error) {
-      volumePreferenceKey = null;
-      warnVolumePreference(error);
-      setVolume(50);
-    }
   }
 
   function getDuration() {
@@ -479,7 +414,6 @@
     loaded = true;
     audio.src = currentApi.streamUrl(currentTrack.id, compatibilityStream ?
       { format: 'mp3', maxBitRate: 320 } : undefined);
-    audio.volume = volume;
     audio.play().then(function () {
       if (synchronizedPlayback) {
         if (synchronizedPlayback.positionSeconds > 0) {
@@ -959,11 +893,6 @@
   });
   bindSeekBar(seekBar);
   bindSeekBar(fullSeekBar);
-  volumeSlider.addEventListener('input', function () { setVolume(volumeSlider.value); });
-  volumeButton.addEventListener('click', function () {
-    setVolume(volume === 0 ? previousVolume * 100 : 0);
-  });
-  setVolume(volumeSlider.value);
   [artist, fullArtist].forEach(function (button) {
     button.addEventListener('click', function () {
       if (contextHandler && currentTrack && currentTrack.artistId) {
@@ -1017,7 +946,6 @@
       };
     },
     setPlaybackLocked: setPlaybackLocked,
-    setVolumePreferenceContext: setVolumePreferenceContext,
     setSynchronizedQueue: setSynchronizedQueue,
     setSynchronizedPlayback: setSynchronizedPlayback,
     isPlaybackLocked: function () { return playbackLocked; },

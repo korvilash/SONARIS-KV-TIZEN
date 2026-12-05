@@ -51,7 +51,7 @@ function find(node, match) {
   return null;
 }
 
-test('the connect form pairs with a code and only uses a token when asked to', async () => {
+test('the TV connect form pairs with a code, remembers by default and keeps invitations', async () => {
   const calls = [];
   const status = { pending: 0, rejected: 0, error: '' };
   global.SonarisListen = {
@@ -79,18 +79,20 @@ test('the connect form pairs with a code and only uses a token when asked to', a
   input('1234-5678').value = '1234-5678';
   submit();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(calls[0], ['register', '192.168.1.25', '1234-5678', undefined]);
-  assert.ok(find(form, (node) => node.textContent === 'Dispositivo conectado hasta cerrar la aplicación.'));
+  assert.deepEqual(calls[0], ['register', '192.168.1.25', '1234-5678', true]);
+  assert.ok(find(form, (node) => node.textContent === 'TV conectada y recordada.'));
 
   // Sin código se entra con la cuenta de Navidrome.
   input('1234-5678').value = '';
   submit();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(calls.pop(), ['login', 'http://192.168.1.25:8765', undefined]);
+  assert.deepEqual(calls.pop(), ['login', 'http://192.168.1.25:8765', true]);
 
-  button('Usar un token').handlers.click();
-  find(form, (node) => node.type === 'password').value = 'secret';
+  // Sin marcar «Recordar», una invitación se guarda igual: el token no se puede copiar.
+  find(form, (node) => node.type === 'checkbox').checked = false;
+  input('1234-5678').value = 'una-invitacion-larga';
   submit();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(calls.pop(), ['configure', 'http://192.168.1.25:8765', 'secret', undefined]);
+  assert.equal(calls.pop()[3], true);
+  assert.equal(button('Usar un token'), null);
 });

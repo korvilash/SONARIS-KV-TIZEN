@@ -1,0 +1,11 @@
+{
+  "name": "sonaris-kv-tizen",
+  "version": "0.1.59",
+  "private": true,
+  "description": "Navidrome music client for Samsung Tizen TVs",
+  "scripts": {
+    "test": "node --test",
+    "gallery:sync": "node scripts/sync-login-gallery.js",
+    "package:wgt": "node scripts/package-wgt.js"
+  }
+}

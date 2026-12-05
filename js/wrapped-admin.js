@@ -50,27 +50,17 @@
     box.appendChild(node('p', 'wrapped-admin-period', latest.announced
       ? 'Todos ven por defecto la espera de ' + latest.year + ' desde el ' + day(latest.teaser) + '.'
       : 'La espera de ' + latest.year + ' se mostrará por defecto el ' + day(latest.teaser) + '.'));
+    // En la TV no se elige fecha: solo se puede mostrar ya.
+    if (latest.announced) return box;
     var row = node('div', 'wrapped-admin-actions');
-    var label = node('label', 'wrapped-admin-date', 'Mostrarla a partir del ');
-    var input = node('input', '');
-    input.type = 'date';
-    label.appendChild(input);
-    row.appendChild(label);
-    function button(text, value) {
-      var element = node('button', 'secondary-button', text);
-      element.type = 'button';
-      element.addEventListener('click', function () {
-        var at = value();
-        if (!at) return;
-        element.disabled = true;
-        run({ action: 'teaser', year: latest.year, at: at }).catch(function () { element.disabled = false; });
-      });
-      row.appendChild(element);
-    }
-    button('Guardar fecha', function () {
-      return input.value ? new Date(input.value + 'T00:00:00').toISOString() : null;
+    var element = node('button', 'secondary-button', 'Mostrarla ya');
+    element.type = 'button';
+    element.addEventListener('click', function () {
+      element.disabled = true;
+      run({ action: 'teaser', year: latest.year, at: 'now' })
+        .catch(function () { element.disabled = false; });
     });
-    if (!latest.announced) button('Mostrarla ya', function () { return 'now'; });
+    row.appendChild(element);
     box.appendChild(row);
     return box;
   }

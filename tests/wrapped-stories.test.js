@@ -48,20 +48,38 @@ test('each story gets its own song and the countdown keeps its own', () => {
   assert.deepEqual(Stories.soundtrack(slides, { top_tracks: top }, ['a', 'x', 'y']), ['d', 'x', 'a', null, 'y']);
 });
 
-test('every story can be turned into an image', () => {
-  const Card = require('../js/wrapped-card.js');
-  const song = { title: 'Uno', artist: 'A', listen_count: 1 };
-  const card = Card.describe({ type: 'countdown', place: 1, song }, { year: 2026 }, [], 'Ana');
-  assert.deepEqual([card.title, card.big, card.images.length], ['Mi canción número 1', 'Uno', 1]);
-  assert.equal(Card.describe({ type: 'intro' }, { year: 2026 }, [], 'Ana').title, 'El año de Ana');
-});
+// Doble de DOM mínimo para abrir las historias y llegar a la cuenta atrás.
+function fakeElement() {
+  return {
+    children: [], style: { setProperty() {} }, textContent: '',
+    classList: { add() {}, remove() {}, toggle() {} },
+    setAttribute() {}, removeAttribute() {}, addEventListener() {}, focus() {}, click() {},
+    appendChild(child) { this.children.push(child); return child; },
+    insertBefore(child) { this.children.push(child); return child; },
+    querySelector: () => null, querySelectorAll: () => [], contains: () => false, remove() {}
+  };
+}
 
-test('the summary image lists five artists and five songs, each with a picture', () => {
-  const Card = require('../js/wrapped-card.js');
-  const items = Array.from({ length: 7 }, (_, i) => ({ name: 'N' + i, title: 'T' + i, artist: 'A', listen_count: 1 }));
-  const card = Card.describe({ type: 'summary' },
-    { year: 2026, listen_count: 7, listened_seconds: 600, top_artists: items, top_tracks: items }, [], '');
-  assert.deepEqual(card.sections.map((section) => section.names.length), [5, 5]);
-  assert.deepEqual(card.images.map((image) => image.kind), [...Array(5).fill('artists'), ...Array(5).fill('tracks')]);
+test('every story renders while moving forward with the remote', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  let onKey;
+  global.document = {
+    body: fakeElement(), activeElement: null,
+    createElement: fakeElement, getElementById: () => null, querySelector: () => null
+  };
+  global.addEventListener = (name, handler) => { if (name === 'keydown') onKey = handler; };
+  global.removeEventListener = () => {};
+  let closed = false;
+  const songs = ['a', 'b', 'c'].map((id) => ({ track_id: id, title: id, artist: 'A', listen_count: 1 }));
+  Stories.open({
+    data: { year: 2025, listen_count: 3, listened_seconds: 180, monthly, top_artists: [], top_albums: [], top_tracks: songs },
+    onClose: () => { closed = true; }
+  });
+  const press = (keyCode) => onKey({ keyCode, stopPropagation() {}, preventDefault() {} });
+  for (let step = 0; step < 20; step += 1) {
+    press(39);
+    t.mock.timers.tick(6000);
+  }
+  press(10009);
+  assert.equal(closed, true);
 });
-

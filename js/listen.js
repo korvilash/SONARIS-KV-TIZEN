@@ -123,7 +123,7 @@
   // Nombre que distingue los aparatos en `sonaris-listen devices`.
   function deviceLabel() {
     var agent = String(root.navigator && root.navigator.userAgent || '');
-    if (/Electron/i.test(agent)) return 'Sonaris KV (Windows)';
+    if (/Tizen/i.test(agent)) return 'Sonaris KV (TV Samsung)';
     return agent ? 'Sonaris KV (navegador)' : 'Sonaris KV';
   }
 

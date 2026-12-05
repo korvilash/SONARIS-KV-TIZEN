@@ -177,29 +177,10 @@
       return button;
     }
 
-    control('Historia anterior', '‹', function () { go(index - 1); });
-    control('Historia siguiente', '›', next);
     var pauseButton = control('Pausar', '❚❚', function () { setHeld(!held); });
     var muteButton = null;
-    var volume = null;
     if (audio) {
       muteButton = control('Silenciar', '🔊', toggleMute);
-      volume = node('input', 'stories-volume');
-      volume.type = 'range';
-      volume.min = '0';
-      volume.max = '100';
-      volume.value = String(VOLUME);
-      volume.setAttribute('aria-label', 'Volumen del Wrapped');
-      volume.addEventListener('input', function () {
-        audio.volume = Number(volume.value) / 100;
-        if (muted) toggleMute();
-      });
-      controls.appendChild(volume);
-    }
-    if (root.SonarisWrappedCard) {
-      control('Descargar imagen de esta historia', '⤓', function () {
-        saveCard().catch(function () { /* Sin imagen no se interrumpe la historia. */ });
-      });
     }
     var closeButton = control('Cerrar', '✕', close);
     var shapes = node('div', 'stories-shapes');
@@ -361,12 +342,6 @@
       });
     }
 
-    function saveCard() {
-      var card = root.SonarisWrappedCard.describe(slides[index], data, MONTHS, options.userName);
-      return root.SonarisWrappedCard.download(card, index, options.coverUrl,
-        'sonaris-wrapped-' + data.year + '-' + (index + 1) + '.png');
-    }
-
     // Ruleta de portadas que frena y se detiene en la canción.
     function roulette(parent, slide, page) {
       var wheel = node('div', 'stories-roulette');
@@ -470,6 +445,7 @@
         render();
       });
       page.appendChild(back);
+      back.focus({ preventScroll: true });
     }
 
     function rows(parent, kind, items) {
@@ -573,7 +549,7 @@
       lie: function (parent, slide) {
         var chosen = answers.lie;
         text(parent, 'stories-title', 'Dos verdades y una mentira');
-        text(parent, 'stories-note', chosen === undefined ? 'Toca la mentira'
+        text(parent, 'stories-note', chosen === undefined ? 'Elige la mentira'
           : slide.statements[chosen].lie ? '¡Esa era la mentira!' : 'Esa era verdad');
         slide.statements.forEach(function (statement, position) {
           var button = node('button', 'stories-option' + (chosen === undefined ? ''
@@ -739,7 +715,6 @@
         if (options.createPlaylist && data.top_tracks && data.top_tracks.length) {
           action(parent, 'Guardar mis canciones en una playlist', savePlaylist);
         }
-        if (root.SonarisWrappedCard) action(parent, 'Descargar mi tarjeta', saveCard);
         var again = node('button', 'stories-option is-main', 'Ver otra vez');
         again.type = 'button';
         again.addEventListener('click', function () {
@@ -780,6 +755,10 @@
       if (slide.type !== 'countdown') playSlide();
       else play('');
       RENDERERS[slide.type](page, slide);
+      // Si la historia pide responder o tiene una acción, el foco va a ella.
+      var first = page.querySelector('button:not([disabled])');
+      if (first) first.focus({ preventScroll: true });
+      else if (closeButton && !overlay.contains(document.activeElement)) closeButton.focus();
     }
 
     var tick = root.setInterval(function () {
@@ -813,15 +792,40 @@
     root.addEventListener('pointerup', release);
     root.addEventListener('pointercancel', release);
 
+    // Mando: izquierda y derecha cambian de historia; arriba y abajo recorren
+    // los botones (o la lista completa); Atrás cierra.
+    function moveFocus(step) {
+      var list = stage.querySelector('.stories-scroll');
+      if (list) {
+        list.scrollTop += step * 120;
+        return;
+      }
+      var buttons = Array.prototype.filter.call(overlay.querySelectorAll('button'), function (button) {
+        return !button.disabled;
+      });
+      var at = buttons.indexOf(document.activeElement);
+      var target = buttons[Math.max(0, Math.min(buttons.length - 1, at + step))];
+      if (target) target.focus();
+    }
+
     function onKey(event) {
       // El resto de la aplicación no debe reaccionar mientras está abierto.
       event.stopPropagation();
-      // Con el volumen enfocado, las flechas lo ajustan.
-      if (event.target === volume && event.key !== 'Escape') return;
-      if (event.key === 'Escape') close();
-      else if (event.key === 'ArrowRight') next();
-      else if (event.key === 'ArrowLeft') go(index - 1);
-      else if (event.key === ' ' && !(event.target.closest && event.target.closest('button'))) setHeld(!held);
+      var code = event.keyCode;
+      if (event.key === 'Escape' || code === 10009) {
+        if (expanded) {
+          expanded = false;
+          setHeld(false);
+          render();
+        } else close();
+      } else if (event.key === 'ArrowRight' || code === 39 || code === 417 || code === 10233) next();
+      else if (event.key === 'ArrowLeft' || code === 37 || code === 412 || code === 10232) go(index - 1);
+      else if (event.key === 'ArrowUp' || code === 38) moveFocus(-1);
+      else if (event.key === 'ArrowDown' || code === 40) moveFocus(1);
+      else if (code === 13 && overlay.contains(document.activeElement)) document.activeElement.click();
+      else if (code === 10252) setHeld(!held);
+      else if (code === 415) setHeld(false);
+      else if (code === 19 || code === 413) setHeld(true);
       else return;
       event.preventDefault();
     }
