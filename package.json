@@ -3,6 +3,9 @@
   "version": "0.1.59",
   "private": true,
   "description": "Navidrome music client for Samsung Tizen TVs",
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  },
   "scripts": {
     "test": "node --test",
     "gallery:sync": "node scripts/sync-login-gallery.js",

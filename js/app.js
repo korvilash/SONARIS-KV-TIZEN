@@ -543,11 +543,27 @@
     welcomeGalleryOrderIndex = 0;
   }
 
+  // Con XMLHttpRequest: instalada en la TV la app se carga desde archivos, y
+  // fetch no puede leerlos (el estado llega como 0).
+  function readLocalJson(path) {
+    return new Promise(function (resolve, reject) {
+      var request = new window.XMLHttpRequest();
+      request.open('GET', path);
+      request.onload = function () {
+        if (request.status && request.status !== 200) return reject(new Error('HTTP ' + request.status));
+        try {
+          resolve(JSON.parse(request.responseText));
+        } catch (error) {
+          reject(error);
+        }
+      };
+      request.onerror = function () { reject(new Error('No se pudo leer ' + path)); };
+      request.send();
+    });
+  }
+
   function loadLocalWelcomeGallery() {
-    return window.fetch('assets/login-gallery/manifest.json').then(function (response) {
-      if (!response.ok) throw new Error('No se pudo leer el manifiesto de imágenes local.');
-      return response.json();
-    }).then(function (manifest) {
+    return readLocalJson('assets/login-gallery/manifest.json').then(function (manifest) {
       if (!manifest || !Array.isArray(manifest.images)) {
         throw new Error('El manifiesto local debe contener una lista "images".');
       }

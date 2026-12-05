@@ -6,8 +6,7 @@ la biblioteca, las playlists, las letras, Ritmo, Social, Listen y el Wrapped, y 
 con el mando de la TV.
 
 > **Estado:** probado en un navegador de escritorio simulando las teclas del mando, con un
-> Navidrome de pruebas. **Todavía no se ha probado en un televisor real ni se ha generado
-> el paquete firmado.**
+> Navidrome de pruebas. **Todavía no se ha probado en un televisor real.**
 
 ## Requisitos
 
@@ -15,24 +14,32 @@ con el mando de la TV.
 - Un servidor Navidrome accesible desde la TV.
 - Opcional: [Sonaris Listen](https://github.com/korvilash/SONARIS-KV/tree/main/listen-server)
   para guardar escuchas y usar Wrapped, Social y Ritmo. El servidor sigue en el repositorio original.
-- Para instalar: Tizen Studio con las extensiones de TV, un certificado de Samsung
-  (Certificate Manager) y Node.js 22.
 
-## Instalar en la TV
+## Instalar en la TV con Apps2Samsung
 
-1. En la TV, abre **Apps**, pulsa `12345`, activa **Developer mode** e indica la IP del PC.
-   Reinicia la TV.
-2. En Tizen Studio crea un perfil de certificado de tipo **Samsung** que incluya el DUID de la TV.
-3. En este repositorio:
+1. Descarga `Sonaris-KV.wgt` de la [última release](https://github.com/korvilash/SONARIS-KV-TIZEN/releases/latest).
+2. En la TV, abre **Apps**, pulsa `12345`, activa **Developer mode**, indica la IP del PC o
+   móvil desde el que instalas y reinicia la TV.
+3. En [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), elige la opción de
+   archivo WGT propio y selecciona el descargado. La primera vez pide iniciar sesión con tu
+   cuenta Samsung para crear el certificado. Si la TV rechaza el certificado, activa en sus
+   ajustes el uso forzado del certificado de Samsung.
 
-   ```powershell
-   $env:TIZEN_SECURITY_PROFILE = "NombreDelPerfil"
-   npm run package:wgt
-   sdb connect IP_DE_LA_TV
-   tizen install -n Sonaris-KV.wgt -- releases
-   ```
+El WGT se publica **sin firma** a propósito: la TV solo acepta paquetes firmados con un
+certificado ligado a ella, y ese lo crea y aplica Apps2Samsung al instalar. La app solo
+pide privilegios públicos, así que no hace falta certificado de socio.
 
-   Si `tizen` no está en el `PATH`, indica su ruta en `TIZEN_CLI`.
+## Generar el paquete
+
+Con Node.js 22:
+
+```sh
+npm ci
+npm run package:wgt
+```
+
+Crea `releases/Sonaris-KV.wgt` minificado y sin firma. Para firmarlo con Tizen Studio,
+define antes `TIZEN_SECURITY_PROFILE` (y `TIZEN_CLI` si `tizen` no está en el `PATH`).
 
 ## Mando
 
