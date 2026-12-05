@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <title>Sonaris-KV</title>
+  <link rel="stylesheet" href="styles.css?v=96">
+</head>
+<body>
+  <main id="app-shell" class="app is-connect-screen">
+    <header class="topbar">
+      <div class="brand" aria-label="Sonaris-KV">SONARIS-KV</div>
+      <p id="connection-status" class="connection-status" data-state="offline" role="status">Sin conexión</p>
+    </header>
+
+    <section id="connect-view" class="connect-view" aria-label="Conexión con Navidrome">
+      <div id="connect-gallery" class="connect-gallery" aria-hidden="true" hidden>
+        <div class="connect-gallery-group">
+          <img class="connect-gallery-backdrop" alt="">
+          <img class="connect-gallery-image" alt="">
+          <img class="connect-gallery-image" alt="">
+          <img class="connect-gallery-image" alt="">
+          <div class="connect-gallery-progress" aria-hidden="true"><span></span></div>
+        </div>
+        <div class="connect-gallery-group">
+          <img class="connect-gallery-backdrop" alt="">
+          <img class="connect-gallery-image" alt="">
+          <img class="connect-gallery-image" alt="">
+          <img class="connect-gallery-image" alt="">
+          <div class="connect-gallery-progress" aria-hidden="true"><span></span></div>
+        </div>
+        <div class="connect-gallery-equalizer" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span>
+        </div>
+        <div class="connect-gallery-sparkles" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+      <form id="connect-form" class="connect-form">
+        <div class="connect-intro">
+          <p class="connect-intro-eyebrow">SONARIS-KV · NAVIDROME</p>
+          <h1>Tu música, en tu escritorio.</h1>
+          <p>Conéctate a tu servidor y disfruta de toda tu biblioteca.</p>
+        </div>
+        <label for="server-url"><img class="connect-field-icon" src="assets/icons/server.svg?v=3" alt="" aria-hidden="true">Dirección del servidor</label>
+        <input id="server-url" name="serverUrl" type="url" autocomplete="url"
+               placeholder="https://music.example.com" required>
+        <label for="username"><img class="connect-field-icon" src="assets/icons/user.svg?v=3" alt="" aria-hidden="true">Usuario</label>
+        <input id="username" name="username" type="text" autocomplete="username" required>
+        <label for="password"><img class="connect-field-icon" src="assets/icons/lock.svg?v=3" alt="" aria-hidden="true">Contraseña</label>
+        <div class="connect-password-field">
+          <input id="password" name="password" type="password"
+                 autocomplete="current-password" required>
+          <button id="password-toggle" class="connect-password-toggle" type="button"
+                  aria-label="Mostrar contraseña" aria-pressed="false">
+            <img class="connect-password-eye" src="assets/icons/eye.svg?v=3" alt="" aria-hidden="true">
+          </button>
+        </div>
+        <button id="remember-session" class="remember-session" type="button" aria-pressed="false">
+          <span class="remember-session-switch" aria-hidden="true"><span></span></span>
+          <span class="remember-session-copy">
+            <span>Recordar servidor y usuario</span>
+            <small>La contraseña no se guarda; tendrás que volver a introducirla</small>
+          </span>
+        </button>
+        <button class="primary-button" type="submit">Conectar
+          <img class="submit-icon" src="assets/icons/arrow-right.svg?v=3" alt="" aria-hidden="true">
+        </button>
+        <p id="connect-error" class="error-message" aria-live="polite"></p>
+      </form>
+      <section id="social-profile-setup" class="social-profile-setup" aria-labelledby="social-profile-title" hidden>
+        <p class="ritmo-eyebrow">PERFIL SONARIS-KV</p>
+        <h2 id="social-profile-title">Elige tu nick</h2>
+        <p class="ritmo-copy">Este nick será tu perfil único para encontrar amigos en este servidor.</p>
+        <p class="social-warning">Tu perfil se guarda en el servidor Sonaris Listen. La canción que escuchas solo la ven tus amigos.</p>
+        <form id="social-profile-form">
+          <label class="ritmo-label" for="social-profile-nickname">Nick</label>
+          <input id="social-profile-nickname" class="ritmo-input" type="text"
+                 minlength="2" maxlength="24" autocomplete="nickname" required>
+          <p id="social-profile-error" class="error-message" aria-live="polite"></p>
+          <button id="social-profile-submit" class="primary-button" type="submit">
+            Crear mi perfil
+          </button>
+          <button id="social-profile-back" class="social-action" type="button">
+            Volver al inicio de sesión
+          </button>
+        </form>
+      </section>
+    </section>
+
+    <section id="library-view" class="library-view" hidden>
+      <form id="search-form" class="search-form" role="search">
+        <label class="sr-only" for="search-query">Buscar en la biblioteca</label>
+        <input id="search-query" type="search" placeholder="Buscar canciones, álbumes o artistas">
+        <button type="submit">Buscar</button>
+      </form>
+      <button id="disconnect-button" class="nav-disconnect" type="button">
+        <img src="assets/icons/disconnect.svg?v=3" alt="" aria-hidden="true">
+        <span>Desconectar</span>
+      </button>
+      <nav class="tabs" aria-label="Biblioteca">
+        <p class="nav-label">TU MÚSICA</p>
+        <button class="tab is-active" data-section="home"><img class="tab-icon" src="assets/icons/home.svg?v=3" alt="" aria-hidden="true">Inicio</button>
+        <button class="tab" data-section="albums"><img class="tab-icon" src="assets/icons/albums.svg?v=3" alt="" aria-hidden="true">Álbumes</button>
+        <button class="tab" data-section="artists"><img class="tab-icon" src="assets/icons/artists.svg?v=3" alt="" aria-hidden="true">Artistas</button>
+        <button class="tab" data-section="playlists"><img class="tab-icon" src="assets/icons/playlists.svg?v=3" alt="" aria-hidden="true">Listas</button>
+        <button class="tab" data-section="discover"><img class="tab-icon" src="assets/icons/discover.svg?v=3" alt="" aria-hidden="true">Descubrir</button>
+        <button class="tab" data-section="ritmo"><img class="tab-icon" src="assets/icons/ritmo.svg?v=3" alt="" aria-hidden="true">Ritmo</button>
+        <button class="tab" data-section="social"><img class="tab-icon" src="assets/icons/social.svg?v=3" alt="" aria-hidden="true">Social</button>
+        <button class="tab" data-section="listen"><img class="tab-icon" src="assets/icons/listen.svg?v=3" alt="" aria-hidden="true">Listen</button>
+        <button class="tab" data-section="wrapped"><img class="tab-icon" src="assets/icons/wrapped.svg?v=3" alt="" aria-hidden="true">Wrapped</button>
+        <button class="tab" data-section="now-playing">
+          <img class="tab-icon" src="assets/icons/now-playing.svg?v=3" alt="" aria-hidden="true">
+          Canción actual
+        </button>
+      </nav>
+      <div class="library-content">
+        <div class="library-heading">
+          <button id="back-button" class="back-button" type="button" hidden>
+            <img class="button-icon" src="assets/icons/arrow-left.svg?v=3" alt="" aria-hidden="true">Biblioteca
+          </button>
+          <h1 id="library-title">Álbumes recientes</h1>
+          <button id="create-playlist" class="create-playlist-button" type="button" hidden>
+            <img class="button-icon" src="assets/icons/plus-dark.svg?v=3" alt="" aria-hidden="true">Crear playlist
+          </button>
+        </div>
+        <section id="detail-header" class="detail-header" hidden></section>
+        <p id="library-message" class="library-message" role="status"></p>
+        <div id="library-items" class="library-items" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <footer class="brand-watermark" aria-label="Powered by Korvilash">
+      <span class="brand-watermark-mark" aria-hidden="true">K</span>
+      <span class="brand-watermark-copy">
+        <span class="brand-watermark-caption">POWERED BY</span>
+        <strong>KORVILASH</strong>
+      </span>
+    </footer>
+
+    <aside id="player-bar" class="player-bar" aria-label="Reproductor" hidden>
+      <div class="player-track">
+        <img id="player-cover" class="player-cover" alt="" role="button" tabindex="0">
+        <div class="now-playing">
+          <span id="player-title" role="button" tabindex="0">Nada en reproducción</span>
+          <button id="player-artist" class="player-context-link" type="button" hidden></button>
+          <button id="player-album" class="player-context-link" type="button" hidden></button>
+        </div>
+      </div>
+      <div class="player-controls">
+        <button id="shuffle-toggle" class="player-mode" type="button" aria-label="Activar aleatorio" aria-pressed="false">
+          <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M4 4l5 5m4 4 3 3"/></svg>
+        </button>
+        <button id="previous-track" class="player-skip" type="button" aria-label="Canción anterior">
+          <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 6l-9 6 9 6z"/></svg>
+        </button>
+        <button id="play-toggle" type="button" data-playing="false" aria-label="Reproducir">
+          <svg class="player-icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg>
+          <svg class="player-icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM15 5h4v14h-4z"/></svg>
+        </button>
+        <button id="next-track" class="player-skip" type="button" aria-label="Siguiente canción">
+          <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 6l9 6-9 6z"/></svg>
+        </button>
+        <button id="repeat-toggle" class="player-mode" type="button" aria-label="Repetición desactivada" aria-pressed="false">
+          <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></svg>
+          <span id="repeat-one-mark" class="repeat-one-mark" aria-hidden="true" hidden>1</span>
+        </button>
+      </div>
+      <div class="player-progress">
+        <label class="sr-only" for="seek-bar">Posición de reproducción</label>
+        <span id="elapsed-time" class="playback-time">0:00</span>
+        <input id="seek-bar" class="seek-bar" type="range" min="0" max="1000" value="0">
+        <span id="playback-time" class="playback-time">0:00</span>
+      </div>
+      <div class="player-extras">
+        <div class="volume-control">
+          <button id="volume-mute" class="player-mode" type="button" aria-label="Silenciar" aria-pressed="false">
+            <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 10v4h4l5 4V6l-5 4z"/>
+              <path class="volume-wave" d="M16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/>
+              <path class="volume-muted-mark" d="m16 9 5 6m0-6-5 6"/>
+            </svg>
+          </button>
+          <label class="sr-only" for="volume-control">Volumen</label>
+          <input id="volume-control" type="range" min="0" max="100" value="50" aria-label="Volumen">
+        </div>
+        <button id="queue-open" class="player-mode" type="button" aria-label="Abrir cola">
+          <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h7m3-3 6 3-6 3z"/></svg>
+        </button>
+        <button id="full-player-open" class="player-mode" type="button" aria-label="Abrir reproductor completo">
+          <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-8 8M10 20H4v-6m0 6 8-8"/></svg>
+        </button>
+        <button id="transcode-button" class="transcode-button" type="button" hidden>Probar MP3 compatible</button>
+      </div>
+      <p id="playback-message" class="playback-message" role="status" hidden></p>
+    </aside>
+  </main>
+  <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
+  <section id="queue-panel" class="overlay-panel" aria-label="Cola de reproducción" hidden>
+    <div class="overlay-card">
+      <div class="overlay-heading"><h2>Cola de reproducción</h2><button id="queue-close" type="button">Cerrar</button></div>
+      <div id="queue-items" class="queue-items"></div>
+    </div>
+  </section>
+  <section id="full-player" class="overlay-panel" aria-label="Reproductor completo" hidden>
+    <div class="overlay-card full-player-card">
+      <div class="overlay-heading"><h2>Reproduciendo</h2><button id="full-player-close" type="button">Cerrar</button></div>
+      <div class="full-player-layout">
+        <div class="full-player-art">
+          <img id="full-player-cover" class="full-player-cover" alt="" hidden>
+        </div>
+        <div class="full-player-main">
+          <h3 id="full-player-title"></h3>
+          <button id="full-player-artist" class="player-context-link" type="button" hidden></button>
+          <button id="full-player-album" class="player-context-link" type="button" hidden></button>
+          <div class="full-player-controls">
+            <button id="full-previous" type="button" aria-label="Canción anterior">
+              <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 6l-9 6 9 6z"/></svg>
+            </button>
+            <button id="full-toggle" type="button" data-playing="false" aria-label="Reproducir">
+              <svg class="player-icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg>
+              <svg class="player-icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM15 5h4v14h-4z"/></svg>
+            </button>
+            <button id="full-next" type="button" aria-label="Siguiente canción">
+              <svg class="player-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 6l9 6-9 6z"/></svg>
+            </button>
+          </div>
+          <div class="full-player-progress">
+            <span id="full-elapsed" class="playback-time">0:00</span>
+            <input id="full-seek" type="range" min="0" max="1000" value="0" aria-label="Posición de reproducción">
+            <span id="full-duration" class="playback-time">0:00</span>
+          </div>
+          <section class="full-player-lyrics" aria-label="Letras de la canción">
+            <h4 class="lyrics-heading">Letras</h4>
+            <p id="lyrics-content" class="lyrics-content" aria-live="polite"></p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="playlist-picker" class="overlay-panel" aria-label="Añadir canción a playlist" hidden>
+    <div class="overlay-card">
+      <div class="overlay-heading"><h2>Añadir a playlist</h2><button id="playlist-picker-close" type="button">Cerrar</button></div>
+      <label for="playlist-picker-select">Playlist</label>
+      <select id="playlist-picker-select"></select>
+      <button id="playlist-picker-confirm" class="primary-button" type="button">Añadir canción</button>
+      <p id="playlist-picker-message" role="status"></p>
+    </div>
+  </section>
+  <section id="playlist-editor" class="overlay-panel" aria-label="Editar playlist" hidden>
+    <div class="overlay-card">
+      <div class="overlay-heading"><h2 id="playlist-editor-title">Crear playlist</h2><button id="playlist-editor-cancel" type="button">Cancelar</button></div>
+      <label for="playlist-name">Nombre</label>
+      <input id="playlist-name" type="text" maxlength="120" required>
+      <label for="playlist-description">Descripción</label>
+      <textarea id="playlist-description" rows="3" maxlength="500"></textarea>
+      <button id="playlist-editor-save" class="primary-button" type="button">Guardar</button>
+      <p id="playlist-editor-message" role="status"></p>
+    </div>
+  </section>
+  <section id="playlist-delete-confirm" class="overlay-panel" aria-label="Confirmar eliminación" hidden>
+    <div class="overlay-card">
+      <div class="overlay-heading"><h2>Eliminar playlist</h2><button id="playlist-delete-cancel" type="button">Cancelar</button></div>
+      <p id="playlist-delete-message"></p>
+      <button id="playlist-delete-submit" class="primary-button" type="button">Eliminar playlist</button>
+      <p id="playlist-delete-error" role="status"></p>
+    </div>
+  </section>
+  <script src="js/login-storage.js?v=1"></script>
+  <script src="js/subsonic-api.js?v=10"></script>
+  <script src="js/lyrics.js?v=1"></script>
+  <script src="js/listen.js?v=11"></script>
+  <script src="js/player.js?v=18"></script>
+  <script src="js/ritmo.js?v=9"></script>
+  <script src="js/social.js?v=4"></script>
+  <script src="js/wrapped-insights.js?v=2"></script>
+  <script src="js/wrapped-card.js?v=3"></script>
+  <script src="js/wrapped-stories.js?v=9"></script>
+  <script src="js/wrapped-admin.js?v=3"></script>
+  <script src="js/listen-view.js?v=19"></script>
+  <script src="js/playlists-view.js?v=1"></script>
+  <script src="js/app.js?v=80"></script>
+  <script src="js/tabs-reveal.js?v=1"></script>
+</body>
+</html>

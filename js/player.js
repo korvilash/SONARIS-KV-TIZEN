@@ -1,0 +1,1032 @@
+(function (root) {
+  'use strict';
+
+  var audio = document.createElement('audio');
+  audio.preload = 'none';
+  var bar = document.getElementById('player-bar');
+  var title = document.getElementById('player-title');
+  var artist = document.getElementById('player-artist');
+  var album = document.getElementById('player-album');
+  var fullArtist = document.getElementById('full-player-artist');
+  var fullAlbum = document.getElementById('full-player-album');
+  var message = document.getElementById('playback-message');
+  var playButton = document.getElementById('play-toggle');
+  var previousButton = document.getElementById('previous-track');
+  var nextButton = document.getElementById('next-track');
+  var shuffleButton = document.getElementById('shuffle-toggle');
+  var repeatButton = document.getElementById('repeat-toggle');
+  var queueButton = document.getElementById('queue-open');
+  var fullPlayerButton = document.getElementById('full-player-open');
+  var cover = document.getElementById('player-cover');
+  var seekBar = document.getElementById('seek-bar');
+  var timeLabel = document.getElementById('playback-time');
+  var elapsedLabel = document.getElementById('elapsed-time');
+  var fullCover = document.getElementById('full-player-cover');
+  var fullPlayButton = document.getElementById('full-toggle');
+  var fullSeekBar = document.getElementById('full-seek');
+  var volumeButton = document.getElementById('volume-mute');
+  var volumeSlider = document.getElementById('volume-control');
+  var repeatOneMark = document.getElementById('repeat-one-mark');
+  var lyricsContent = document.getElementById('lyrics-content');
+  var transcodeButton = document.getElementById('transcode-button');
+  var lyricsService = root.SonarisKVLyrics ? root.SonarisKVLyrics.create() : null;
+  var playbackMessageTimer = null;
+  var PLAYBACK_MESSAGE_DURATION_MS = 4500;
+  var currentTrack = null;
+  var queue = [];
+  var queueIndex = -1;
+  var shuffleBaseQueue = null;
+  var shuffle = false;
+  var repeat = 'off';
+  var volume = Number(volumeSlider.value) / 100;
+  var previousVolume = volume || 0.8;
+  var activeSeekBar = null;
+  var playbackLocked = false;
+  var synchronizedPlayback = null;
+  var positionSeconds = 0;
+  var queueListener = null;
+  var playbackListener = null;
+  var lyricsListener = null;
+  var contextHandler = null;
+  var recentTracks = [];
+  var currentApi = null;
+  var loaded = false;
+  var fallbackUsed = false;
+  var nowPlayingSent = false;
+  var scrobbled = false;
+  var scrobblePending = false;
+  var nextScrobbleAttempt = 0;
+  var trackStartedAt = 0;
+  var playbackGeneration = 0;
+  var listenedSeconds = 0;
+  var lastObservedPosition = null;
+  var pausedPosition = null;
+  var lastObservedAt = 0;
+  var trackHadSeek = false;
+  var listenEventId = null;
+  var listenScrobbled = false;
+  var listenRetryAfter = 0;
+  var currentLyrics = null;
+  var lyricsStatus = 'empty';
+  var plainLyrics = '';
+  var lyricNodes = [];
+  var activeLyricIndex = -1;
+  var volumePreferenceKey = null;
+
+  function setMessage(text) {
+    if (playbackMessageTimer !== null) {
+      root.clearTimeout(playbackMessageTimer);
+      playbackMessageTimer = null;
+    }
+    message.textContent = text || '';
+    message.hidden = !text;
+    if (!text) return;
+    playbackMessageTimer = root.setTimeout(function () {
+      playbackMessageTimer = null;
+      message.textContent = '';
+      message.hidden = true;
+    }, PLAYBACK_MESSAGE_DURATION_MS);
+  }
+  function setPlayButton(isPlaying) {
+    [playButton, fullPlayButton].forEach(function (button) {
+      button.setAttribute('data-playing', String(Boolean(isPlaying)));
+      button.setAttribute('aria-label', isPlaying ? 'Pausar' : 'Reproducir');
+      button.setAttribute('title', isPlaying ? 'Pausar' : 'Reproducir');
+    });
+  }
+
+  function updateVolumeControls() {
+    var isMuted = volume === 0;
+    volumeSlider.value = String(Math.round(volume * 100));
+    volumeSlider.style.setProperty('--volume-progress', volume * 100 + '%');
+    volumeButton.setAttribute('aria-label', isMuted ? 'Activar sonido' : 'Silenciar');
+    volumeButton.setAttribute('aria-pressed', String(isMuted));
+    volumeButton.setAttribute('data-muted', String(isMuted));
+    volumeButton.setAttribute('title', isMuted ? 'Activar sonido' : 'Silenciar');
+  }
+
+  function warnVolumePreference(error) {
+    if (root.console && typeof root.console.warn === 'function') {
+      root.console.warn('No se pudo guardar la preferencia de volumen.', error);
+    }
+  }
+
+  function setVolume(value) {
+    var nextVolume = Math.max(0, Math.min(1, Number(value) / 100));
+    if (!isFinite(nextVolume)) return;
+    if (nextVolume > 0) previousVolume = nextVolume;
+    volume = nextVolume;
+    audio.volume = volume;
+    updateVolumeControls();
+    if (volumePreferenceKey) {
+      try {
+        root.localStorage.setItem(volumePreferenceKey, String(Math.round(volume * 100)));
+      } catch (error) {
+        volumePreferenceKey = null;
+        warnVolumePreference(error);
+      }
+    }
+  }
+
+  function setVolumePreferenceContext(serverUrl, username) {
+    var normalizedServer = String(serverUrl || '').trim().replace(/\/+$/, '');
+    var normalizedUsername = String(username || '').trim();
+    if (!normalizedServer || !normalizedUsername) {
+      volumePreferenceKey = null;
+      warnVolumePreference(new Error('Se requiere el servidor y el usuario para cargar el volumen guardado.'));
+      setVolume(50);
+      return;
+    }
+
+    volumePreferenceKey = 'sonaris-kv.volume.v1.' +
+      encodeURIComponent(normalizedServer) + '.' + encodeURIComponent(normalizedUsername);
+    try {
+      if (!root.localStorage) throw new Error('El almacenamiento local no está disponible.');
+      var savedVolume = root.localStorage.getItem(volumePreferenceKey);
+      var parsedVolume = savedVolume === null ? 50 : Number(savedVolume);
+      if (!isFinite(parsedVolume) || parsedVolume < 0 || parsedVolume > 100) {
+        parsedVolume = 50;
+      }
+      setVolume(parsedVolume);
+    } catch (error) {
+      volumePreferenceKey = null;
+      warnVolumePreference(error);
+      setVolume(50);
+    }
+  }
+
+  function getDuration() {
+    if (loaded && isFinite(audio.duration)) return audio.duration;
+    return Math.max(0, Number(currentTrack && currentTrack.duration) || 0);
+  }
+
+  function showSeekPreview(value) {
+    var fraction = Math.max(0, Math.min(1000, Number(value) || 0)) / 1000;
+    var duration = getDuration();
+    var previewPosition = duration * fraction;
+    seekBar.value = String(Math.round(fraction * 1000));
+    fullSeekBar.value = seekBar.value;
+    seekBar.style.setProperty('--seek-progress', fraction * 100 + '%');
+    fullSeekBar.style.setProperty('--seek-progress', fraction * 100 + '%');
+    elapsedLabel.textContent = clock(previewPosition);
+    document.getElementById('full-elapsed').textContent = clock(previewPosition);
+    timeLabel.textContent = clock(duration);
+  }
+
+  function bindSeekBar(control) {
+    ['pointerdown', 'mousedown', 'touchstart', 'keydown'].forEach(function (eventName) {
+      control.addEventListener(eventName, function () {
+        activeSeekBar = control;
+        control._seekStartValue = control.value;
+      });
+    });
+    control.addEventListener('input', function () {
+      activeSeekBar = control;
+      showSeekPreview(control.value);
+    });
+    control.addEventListener('change', function () {
+      if (activeSeekBar !== control) return;
+      seek(control.value);
+      activeSeekBar = null;
+      showSeekPreview(control.value);
+    });
+    ['pointerup', 'mouseup', 'touchend', 'touchcancel'].forEach(function (eventName) {
+      control.addEventListener(eventName, function () {
+        if (activeSeekBar !== control) return;
+        if (String(control.value) !== String(control._seekStartValue)) {
+          seek(control.value);
+          showSeekPreview(control.value);
+        } else {
+          updateProgress(positionSeconds, getDuration());
+        }
+        activeSeekBar = null;
+      });
+    });
+  }
+
+  function paintBarArt(source) {
+    if (!bar || !bar.style || typeof bar.style.setProperty !== 'function') return;
+    bar.style.setProperty('--player-art',
+      source ? 'url("' + String(source).replace(/"/g, '%22') + '")' : 'none');
+  }
+
+  function setCoverImage(image, id, size) {
+    image._coverGeneration = (image._coverGeneration || 0) + 1;
+    var generation = image._coverGeneration;
+    var refreshed = false;
+    image.hidden = false;
+    image.classList.remove('cover-fallback');
+    if (image === cover) paintBarArt('');
+    image.onload = function () {
+      if (generation !== image._coverGeneration) return;
+      image.classList.remove('cover-fallback');
+      if (image === cover) paintBarArt(image.src);
+    };
+    image.onerror = function () {
+      if (generation !== image._coverGeneration) return;
+      if (id && currentApi && typeof currentApi.coverUrl === 'function' && !refreshed) {
+        refreshed = true;
+        image.src = currentApi.coverUrl(id, size, true);
+        return;
+      }
+      image.onerror = null;
+      image.removeAttribute('src');
+      image.classList.add('cover-fallback');
+    };
+    if (id && currentApi) {
+      image.src = currentApi.coverUrl(id, size);
+    } else {
+      image.removeAttribute('src');
+      image.classList.add('cover-fallback');
+    }
+  }
+
+  function clock(seconds) {
+    seconds = Math.max(0, Math.floor(seconds || 0));
+    return Math.floor(seconds / 60) + ':' + ('0' + (seconds % 60)).slice(-2);
+  }
+
+  function updateProgress(position, duration) {
+    position = Math.max(0, Number(position) || 0);
+    duration = Math.max(0, Number(duration) || 0);
+    positionSeconds = position;
+    accumulatePlayedSeconds(position);
+    if (!activeSeekBar) {
+      seekBar.value = duration ? Math.round((position / duration) * 1000) : 0;
+      fullSeekBar.value = seekBar.value;
+      seekBar.style.setProperty('--seek-progress', (duration ? position / duration * 100 : 0) + '%');
+      fullSeekBar.style.setProperty('--seek-progress', (duration ? position / duration * 100 : 0) + '%');
+      elapsedLabel.textContent = clock(position);
+      document.getElementById('full-elapsed').textContent = clock(position);
+      document.getElementById('full-duration').textContent = clock(duration);
+      timeLabel.textContent = clock(duration);
+    }
+    updateActiveLyric(position);
+    maybeScrobble(position, duration, false);
+  }
+
+  function updateActiveLyric(position) {
+    if (!currentLyrics || !currentLyrics.lines.length) return;
+    var index = root.SonarisKVLyrics.activeLine(currentLyrics.lines, position);
+    if (index === activeLyricIndex) return;
+    if (activeLyricIndex >= 0 && lyricNodes[activeLyricIndex]) {
+      lyricNodes[activeLyricIndex].className = 'lyrics-line';
+    }
+    activeLyricIndex = index;
+    notifyLyrics();
+    if (index < 0 || !lyricNodes[index]) return;
+    var active = lyricNodes[index];
+    active.className = 'lyrics-line is-current';
+    lyricsContent.scrollTop = Math.max(0, active.offsetTop - lyricsContent.offsetTop -
+      lyricsContent.clientHeight / 3);
+  }
+
+  function loadLyrics(track, generation) {
+    currentLyrics = null;
+    plainLyrics = '';
+    lyricNodes = [];
+    activeLyricIndex = -1;
+    lyricsStatus = track ? 'loading' : 'empty';
+    lyricsContent.textContent = track ? 'Buscando letras automáticamente…' : '';
+    notifyLyrics();
+    if (!track) return;
+    if (!lyricsService) {
+      lyricsStatus = 'unavailable';
+      lyricsContent.textContent = 'Las letras no están disponibles en esta versión.';
+      notifyLyrics();
+      return;
+    }
+    lyricsService.get(track, currentApi).then(function (result) {
+      if (generation !== playbackGeneration || currentTrack !== track) return;
+      lyricsContent.textContent = '';
+      if (result.instrumental) {
+        lyricsStatus = 'instrumental';
+        lyricsContent.textContent = 'Canción instrumental.';
+        notifyLyrics();
+        return;
+      }
+      var lines = root.SonarisKVLyrics.parseLrc(result.syncedLyrics);
+      if (lines.length) {
+        currentLyrics = { lines: lines };
+        lyricsStatus = 'synced';
+        lines.forEach(function (line) {
+          var element = document.createElement('span');
+          element.className = 'lyrics-line';
+          element.textContent = line.text || '\u00a0';
+          lyricsContent.appendChild(element);
+          lyricNodes.push(element);
+        });
+        notifyLyrics();
+        updateActiveLyric(positionSeconds);
+      } else if (result.plainLyrics) {
+        lyricsStatus = 'plain';
+        plainLyrics = result.plainLyrics;
+        lyricsContent.textContent = result.plainLyrics;
+        notifyLyrics();
+      } else if (result.unavailableSources && result.unavailableSources.length) {
+        lyricsStatus = 'unavailable';
+        lyricsContent.textContent = 'No se pudieron consultar todas las fuentes de letras.';
+        notifyLyrics();
+      } else {
+        lyricsStatus = 'unavailable';
+        lyricsContent.textContent = 'No hay letras disponibles para esta canción.';
+        notifyLyrics();
+      }
+    }).catch(function () {
+      if (generation === playbackGeneration && currentTrack === track) {
+        lyricsStatus = 'unavailable';
+        lyricsContent.textContent = 'No se pudieron obtener las letras en este momento.';
+        notifyLyrics();
+      }
+    });
+  }
+
+  function maybeScrobble(position, duration, completed) {
+    if (!currentTrack) return;
+    duration = duration > 0 ? duration : getDuration();
+    if (completed && !trackHadSeek && duration > 0) listenedSeconds = Math.max(listenedSeconds, duration);
+    if (duration <= 0 || listenedSeconds < Math.min(duration / 2, 240)) return;
+
+    // Listen y Navidrome se reintentan por separado.
+    submitListenScrobble(duration);
+    if (scrobbled || scrobblePending || Date.now() < nextScrobbleAttempt) return;
+
+    var trackId = currentTrack.id;
+    var generation = playbackGeneration;
+    scrobblePending = true;
+    nextScrobbleAttempt = Date.now() + 30000;
+    currentApi.scrobble(trackId, trackStartedAt || Date.now(), true).then(function () {
+      if (generation !== playbackGeneration) return;
+      scrobbled = true;
+      setMessage('Escucha registrada en Navidrome');
+    }).catch(function (error) {
+      if (generation !== playbackGeneration) return;
+      setMessage('No se pudo registrar la escucha: ' + error.message);
+    }).then(function () {
+      if (generation === playbackGeneration) scrobblePending = false;
+    });
+  }
+
+  function startPlaybackClock(position) {
+    trackStartedAt = Date.now();
+    lastObservedPosition = Math.max(0, Number(position) || 0);
+    lastObservedAt = trackStartedAt;
+    // Entrar a mitad de canción (Ritmo) no permite acreditarla entera al terminar.
+    if (lastObservedPosition > 1) trackHadSeek = true;
+  }
+
+  function accumulatePlayedSeconds(position) {
+    var now = Date.now();
+    var playing = loaded && !audio.paused;
+    if (!playing || !trackStartedAt) {
+      var previous = lastObservedPosition !== null ? lastObservedPosition : pausedPosition;
+      if (previous !== null) {
+        if (Math.abs(position - previous) > 3) trackHadSeek = true;
+        pausedPosition = position;
+      }
+      lastObservedPosition = null;
+      lastObservedAt = now;
+      return;
+    }
+
+    pausedPosition = null;
+    if (lastObservedPosition !== null) {
+      var positionDelta = position - lastObservedPosition;
+      var elapsed = Math.max(0, (now - lastObservedAt) / 1000);
+      if (positionDelta > 0 && positionDelta <= Math.max(3, elapsed * 2.5)) {
+        listenedSeconds += positionDelta;
+      } else if (positionDelta < 0 || positionDelta > Math.max(3, elapsed * 2.5)) {
+        trackHadSeek = true;
+      }
+    }
+    lastObservedPosition = position;
+    lastObservedAt = now;
+  }
+
+  function createEventId() {
+    var bytes = new Uint8Array(16);
+    var secureRandomAvailable = false;
+    if (root.crypto && root.crypto.getRandomValues) {
+      try {
+        root.crypto.getRandomValues(bytes);
+        secureRandomAvailable = true;
+      } catch (error) {
+        secureRandomAvailable = false;
+      }
+    }
+    if (!secureRandomAvailable) {
+      for (var index = 0; index < bytes.length; index += 1) {
+        bytes[index] = Math.floor(Math.random() * 256);
+      }
+    }
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    var hex = Array.prototype.map.call(bytes, function (value) {
+      return ('0' + value.toString(16)).slice(-2);
+    }).join('');
+    return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) +
+      '-' + hex.slice(16, 20) + '-' + hex.slice(20);
+  }
+
+  function submitListenScrobble(duration) {
+    if (listenScrobbled || Date.now() < listenRetryAfter ||
+        !root.SonarisListen || typeof root.SonarisListen.submit !== 'function') return;
+    listenRetryAfter = Date.now() + 30000;
+    var track = currentTrack;
+    var generation = playbackGeneration;
+    root.SonarisListen.submit({
+      event_id: listenEventId,
+      track_id: String(track.id),
+      title: track.title || 'Canción sin título',
+      artist: track.artist || 'Artista desconocido',
+      main_artist: track.artists && track.artists[0] && track.artists[0].name || null,
+      album: track.album || '',
+      artist_id: track.artistId ? String(track.artistId) : null,
+      album_id: track.albumId ? String(track.albumId) : null,
+      version: track.version || null,
+      duration_seconds: Math.max(1, Math.round(duration)),
+      listened_seconds: Math.max(0, Math.ceil(listenedSeconds)),
+      started_at: new Date(trackStartedAt || Date.now()).toISOString(),
+      scrobbled_at: new Date().toISOString()
+    }).then(function (status) {
+      if (generation !== playbackGeneration) return;
+      listenScrobbled = true;
+      if (status && status.error && root.console && typeof root.console.warn === 'function') {
+        root.console.warn('La escucha quedó pendiente de sincronización con Sonaris Listen.', status.error);
+      }
+    }).catch(function (error) {
+      setMessage('No se pudo guardar la escucha: ' + error.message);
+    });
+  }
+
+  function reportNowPlaying() {
+    if (!currentTrack || !currentApi || nowPlayingSent) return;
+    nowPlayingSent = true;
+    var generation = playbackGeneration;
+    currentApi.scrobble(currentTrack.id, trackStartedAt || Date.now(), false).catch(function (error) {
+      if (generation !== playbackGeneration) return;
+      setMessage('Navidrome no pudo actualizar la reproducción: ' + error.message);
+    });
+  }
+
+  function showPlaybackError(error) {
+    var detail = error && error.message ? error.message : String(error || 'Error desconocido');
+    setMessage('No se pudo reproducir: ' + detail);
+    transcodeButton.hidden = fallbackUsed;
+  }
+
+  function loadAudio(compatibilityStream) {
+    loaded = true;
+    audio.src = currentApi.streamUrl(currentTrack.id, compatibilityStream ?
+      { format: 'mp3', maxBitRate: 320 } : undefined);
+    audio.volume = volume;
+    audio.play().then(function () {
+      if (synchronizedPlayback) {
+        if (synchronizedPlayback.positionSeconds > 0) {
+          audio.currentTime = synchronizedPlayback.positionSeconds;
+        }
+        if (!synchronizedPlayback.isPlaying) audio.pause();
+      }
+      startPlaybackClock(synchronizedPlayback ? synchronizedPlayback.positionSeconds : 0);
+      reportNowPlaying();
+      setPlayButton(!synchronizedPlayback || synchronizedPlayback.isPlaying);
+      transcodeButton.hidden = true;
+      setMessage('');
+    }).catch(showPlaybackError);
+  }
+
+  function updateTrackDisplay(track) {
+    var trackTitle = track.title || 'Canción sin título';
+    title.textContent = trackTitle;
+    title.setAttribute('aria-label', 'Abrir Canción actual: ' + trackTitle);
+    cover.setAttribute('aria-label', 'Abrir Canción actual: ' + trackTitle);
+    artist.textContent = track.artist || '';
+    artist.hidden = !track.artist;
+    artist.disabled = !track.artistId;
+    album.textContent = track.album || '';
+    album.hidden = !track.album;
+    album.disabled = !track.albumId;
+    fullArtist.textContent = track.artist || '';
+    fullArtist.hidden = !track.artist;
+    fullArtist.disabled = !track.artistId;
+    fullAlbum.textContent = track.album || '';
+    fullAlbum.hidden = !track.album;
+    fullAlbum.disabled = !track.albumId;
+    var coverArt = track.coverArt || track.albumId;
+    setCoverImage(cover, coverArt, 160);
+    setCoverImage(fullCover, coverArt, 700);
+    document.getElementById('full-player-title').textContent = track.title || 'Canción sin título';
+    lyricsContent.textContent = '';
+  }
+
+  function notifyQueue() {
+    if (queueListener) queueListener(queue.slice(), queueIndex);
+  }
+
+  function notifyPlayback() {
+    if (playbackListener) playbackListener(currentTrack, recentTracks.slice());
+  }
+
+  function notifyLyrics() {
+    if (!lyricsListener) return;
+    lyricsListener({
+      track: currentTrack,
+      lines: currentLyrics ? currentLyrics.lines : [],
+      activeIndex: activeLyricIndex,
+      plainLyrics: plainLyrics,
+      status: lyricsStatus
+    });
+  }
+
+  function startTrack(track, compatibilityStream, syncState) {
+    // Sin sesión (aún no se ha reproducido nada o ya se desconectó) no hay de dónde pedir el audio.
+    if (!track || !currentApi) return;
+    playbackGeneration += 1;
+    currentTrack = track;
+    fallbackUsed = !!compatibilityStream;
+    synchronizedPlayback = syncState || null;
+    nowPlayingSent = false;
+    scrobbled = false;
+    scrobblePending = false;
+    nextScrobbleAttempt = 0;
+    trackStartedAt = 0;
+    listenedSeconds = 0;
+    lastObservedPosition = null;
+    pausedPosition = null;
+    lastObservedAt = 0;
+    trackHadSeek = false;
+    listenEventId = createEventId();
+    listenScrobbled = false;
+    listenRetryAfter = 0;
+    activeSeekBar = null;
+    if (track.id && (!recentTracks.length || recentTracks[0].id !== track.id)) {
+      recentTracks.unshift(track);
+      if (recentTracks.length > 12) recentTracks.length = 12;
+    }
+    notifyPlayback();
+    positionSeconds = 0;
+    bar.hidden = false;
+    updateTrackDisplay(track);
+    loadLyrics(track, playbackGeneration);
+    seekBar.value = 0;
+    fullSeekBar.value = 0;
+    seekBar.style.setProperty('--seek-progress', '0%');
+    fullSeekBar.style.setProperty('--seek-progress', '0%');
+    timeLabel.textContent = clock(track.duration);
+    elapsedLabel.textContent = '0:00';
+    document.getElementById('full-elapsed').textContent = '0:00';
+    document.getElementById('full-duration').textContent = clock(track.duration);
+    transcodeButton.hidden = true;
+    setMessage('Preparando reproducción…');
+    loadAudio(fallbackUsed);
+  }
+
+  function play(track, api, compatibilityStream) {
+    if (playbackLocked || !api) return;
+    currentApi = api;
+    queue = [track];
+    queueIndex = 0;
+    shuffleBaseQueue = shuffle ? queue.slice() : null;
+    notifyQueue();
+    startTrack(track, compatibilityStream);
+  }
+
+  function shuffleUpcoming() {
+    if (!shuffle || queueIndex < 0) return;
+    var upcoming = queue.slice(queueIndex + 1);
+    for (var i = upcoming.length - 1; i > 0; i--) {
+      var randomIndex = Math.floor(Math.random() * (i + 1));
+      var value = upcoming[i];
+      upcoming[i] = upcoming[randomIndex];
+      upcoming[randomIndex] = value;
+    }
+    queue = queue.slice(0, queueIndex + 1).concat(upcoming);
+  }
+
+  function playQueue(tracks, api, startIndex) {
+    if (playbackLocked || !api) return;
+    currentApi = api;
+    queue = (tracks || []).slice();
+    if (!queue.length) {
+      queueIndex = -1;
+      shuffleBaseQueue = null;
+      notifyQueue();
+      return;
+    }
+    queueIndex = Math.max(0, Math.min(Math.floor(Number(startIndex) || 0), queue.length - 1));
+    shuffleBaseQueue = shuffle ? queue.slice() : null;
+    shuffleUpcoming();
+    notifyQueue();
+    startTrack(queue[queueIndex]);
+  }
+
+  function next(manual) {
+    if (playbackLocked) return;
+    if (!queue.length) return;
+    if (repeat === 'one' && !manual && currentTrack) {
+      startTrack(currentTrack);
+      return;
+    }
+    var nextIndex;
+    if (queueIndex + 1 < queue.length) {
+      nextIndex = queueIndex + 1;
+    } else if (repeat === 'all') {
+      nextIndex = 0;
+    } else {
+      setPlayButton(false);
+      setMessage('Reproducción finalizada');
+      return;
+    }
+    queueIndex = nextIndex;
+    notifyQueue();
+    startTrack(queue[queueIndex]);
+  }
+
+  function previous() {
+    if (playbackLocked) return;
+    if (!queue.length) return;
+    if (positionSeconds > 3) {
+      seek(0);
+      return;
+    }
+    if (queueIndex > 0) {
+      queueIndex -= 1;
+    } else if (repeat === 'all' && queue.length) {
+      queueIndex = queue.length - 1;
+    } else {
+      seek(0);
+      return;
+    }
+    notifyQueue();
+    startTrack(queue[queueIndex]);
+  }
+
+  function finishTrack() {
+    if (repeat === 'one') {
+      startTrack(currentTrack);
+      return;
+    }
+    if (queueIndex + 1 < queue.length || repeat === 'all') {
+      next(false);
+      return;
+    }
+    setPlayButton(false);
+    setMessage('Reproducción finalizada');
+  }
+
+  function addToQueue(track) {
+    if (playbackLocked) return;
+    queue.push(track);
+    if (shuffleBaseQueue) shuffleBaseQueue.push(track);
+    notifyQueue();
+  }
+
+  function insertNext(track) {
+    if (playbackLocked || !track) return;
+    var index = queueIndex < 0 ? 0 : queueIndex + 1;
+    var previous = queue[index - 1];
+    queue.splice(index, 0, track);
+    if (shuffleBaseQueue) shuffleBaseQueue.splice(shuffleBaseQueue.indexOf(previous) + 1, 0, track);
+    notifyQueue();
+  }
+
+  function removeFromQueue(index) {
+    if (playbackLocked) return;
+    if (index < 0 || index >= queue.length) return;
+    var removedTrack = queue[index];
+    var occurrence = queue.slice(0, index + 1).filter(function (item) {
+      return item === removedTrack;
+    }).length - 1;
+    queue.splice(index, 1);
+    if (shuffleBaseQueue) {
+      var baseOccurrence = -1;
+      for (var baseIndex = 0; baseIndex < shuffleBaseQueue.length; baseIndex += 1) {
+        if (shuffleBaseQueue[baseIndex] !== removedTrack) continue;
+        baseOccurrence += 1;
+        if (baseOccurrence === occurrence) {
+          shuffleBaseQueue.splice(baseIndex, 1);
+          break;
+        }
+      }
+    }
+    if (index < queueIndex) queueIndex -= 1;
+    else if (index === queueIndex) {
+      if (!queue.length) {
+        stop();
+        return;
+      }
+      queueIndex = Math.min(index, queue.length - 1);
+      startTrack(queue[queueIndex]);
+    }
+    notifyQueue();
+  }
+
+  function moveInQueue(from, to) {
+    if (playbackLocked) return;
+    if (from < 0 || from >= queue.length || to < 0 || to >= queue.length || from === to) return;
+    var moved = queue.splice(from, 1)[0];
+    queue.splice(to, 0, moved);
+    if (from === queueIndex) queueIndex = to;
+    else if (from < queueIndex && to >= queueIndex) queueIndex -= 1;
+    else if (from > queueIndex && to <= queueIndex) queueIndex += 1;
+    if (shuffleBaseQueue) shuffleBaseQueue = queue.slice();
+    notifyQueue();
+  }
+
+  function setShuffle(enabled) {
+    if (playbackLocked) return;
+    var nextShuffle = Boolean(enabled);
+    if (nextShuffle !== shuffle) {
+      shuffle = nextShuffle;
+      if (shuffle) {
+        shuffleBaseQueue = queue.length ? queue.slice() : null;
+        shuffleUpcoming();
+      } else if (shuffleBaseQueue && queueIndex >= 0) {
+        var current = queue[queueIndex];
+        var currentOccurrence = queue.slice(0, queueIndex + 1).filter(function (item) {
+          return item === current;
+        }).length - 1;
+        var remaining = queue.slice();
+        var restoredQueue = [];
+        shuffleBaseQueue.forEach(function (item) {
+          var index = remaining.indexOf(item);
+          if (index < 0) return;
+          restoredQueue.push(remaining.splice(index, 1)[0]);
+        });
+        queue = restoredQueue.concat(remaining);
+        queueIndex = -1;
+        var seenCurrent = -1;
+        for (var restoredIndex = 0; restoredIndex < queue.length; restoredIndex += 1) {
+          if (queue[restoredIndex] !== current) continue;
+          seenCurrent += 1;
+          if (seenCurrent === currentOccurrence) {
+            queueIndex = restoredIndex;
+            break;
+          }
+        }
+        shuffleBaseQueue = null;
+      }
+      notifyQueue();
+    }
+    shuffleButton.classList.toggle('is-active', shuffle);
+    shuffleButton.setAttribute('aria-pressed', String(shuffle));
+    shuffleButton.setAttribute('aria-label', shuffle ? 'Desactivar aleatorio' : 'Activar aleatorio');
+    shuffleButton.setAttribute('title', shuffle ? 'Desactivar aleatorio' : 'Activar aleatorio');
+  }
+
+  function cycleRepeat() {
+    if (playbackLocked) return;
+    repeat = repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off';
+    repeatOneMark.hidden = repeat !== 'one';
+    repeatButton.classList.toggle('is-active', repeat !== 'off');
+    repeatButton.setAttribute('aria-pressed', String(repeat !== 'off'));
+    repeatButton.setAttribute('aria-label', repeat === 'one' ? 'Repetir canción' :
+      repeat === 'all' ? 'Repetir playlist' : 'Repetición desactivada');
+    repeatButton.setAttribute('title', repeat === 'one' ? 'Repetir canción' :
+      repeat === 'all' ? 'Repetir playlist' : 'Repetición desactivada');
+  }
+
+  function toggle() {
+    if (playbackLocked) return;
+    if (!currentTrack) return;
+    if (audio.paused) {
+      audio.play().then(function () { setPlayButton(true); }).catch(showPlaybackError);
+    } else {
+      audio.pause();
+      setPlayButton(false);
+    }
+  }
+
+  function seek(value) {
+    if (playbackLocked) return;
+    trackHadSeek = true;
+    var fraction = Math.max(0, Math.min(1000, Number(value) || 0)) / 1000;
+    if (audio.duration) audio.currentTime = audio.duration * fraction;
+  }
+
+  function seekToPosition(targetSeconds) {
+    if (playbackLocked || !currentTrack) return;
+    trackHadSeek = true;
+    targetSeconds = Math.max(0, Number(targetSeconds) || 0);
+    if (loaded && audio.duration) {
+      audio.currentTime = Math.min(targetSeconds, Math.max(0, audio.duration - 1));
+    }
+  }
+
+  function setPlaybackLocked(locked) {
+    playbackLocked = Boolean(locked);
+    [
+      playButton, fullPlayButton, previousButton, nextButton, shuffleButton, repeatButton,
+      document.getElementById('full-previous'), document.getElementById('full-next'),
+      seekBar, fullSeekBar
+    ].forEach(function (control) {
+      control.disabled = playbackLocked;
+    });
+  }
+
+  function setPlayingState(shouldPlay) {
+    if (!currentTrack) return;
+    if (loaded) {
+      if (shouldPlay && audio.paused) audio.play().catch(showPlaybackError);
+      else if (!shouldPlay && !audio.paused) audio.pause();
+    }
+    setPlayButton(Boolean(shouldPlay));
+  }
+
+  function setSynchronizedQueue(tracks) {
+    queue = (tracks || []).slice();
+    queueIndex = -1;
+    shuffleBaseQueue = null;
+    notifyQueue();
+  }
+
+  function setSynchronizedPlayback(track, api, targetPositionSeconds, shouldPlay, upcomingTracks) {
+    if (!track || !track.id) return;
+    targetPositionSeconds = Math.max(0, Number(targetPositionSeconds) || 0);
+    currentApi = api;
+    var syncState = {
+      positionSeconds: targetPositionSeconds,
+      isPlaying: Boolean(shouldPlay)
+    };
+    var synchronizedQueue = [track].concat(upcomingTracks || []);
+    if (!currentTrack || currentTrack.id !== track.id) {
+      queue = synchronizedQueue;
+      queueIndex = 0;
+      shuffleBaseQueue = null;
+      notifyQueue();
+      startTrack(track, false, syncState);
+      return;
+    }
+    if (upcomingTracks) {
+      queue = synchronizedQueue;
+      queueIndex = 0;
+      shuffleBaseQueue = null;
+      notifyQueue();
+    }
+    if (Math.abs(positionSeconds - targetPositionSeconds) > 2) {
+      trackHadSeek = true;
+      if (audio.duration) {
+        audio.currentTime = Math.min(targetPositionSeconds, Math.max(0, audio.duration - 1));
+      }
+    }
+    setPlayingState(Boolean(shouldPlay));
+  }
+
+  function stop() {
+    playbackGeneration += 1;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    currentTrack = null;
+    currentApi = null;
+    synchronizedPlayback = null;
+    recentTracks = [];
+    loaded = false;
+    scrobblePending = false;
+    bar.hidden = true;
+    setPlayButton(false);
+    activeSeekBar = null;
+    positionSeconds = 0;
+    queue = [];
+    queueIndex = -1;
+    shuffleBaseQueue = null;
+    updateTrackDisplay({});
+    currentLyrics = null;
+    lyricsStatus = 'empty';
+    plainLyrics = '';
+    lyricNodes = [];
+    activeLyricIndex = -1;
+    notifyPlayback();
+    notifyLyrics();
+    notifyQueue();
+  }
+
+  audio.addEventListener('timeupdate', function () {
+    if (loaded) updateProgress(audio.currentTime, audio.duration);
+  });
+  audio.addEventListener('ended', function () {
+    maybeScrobble(audio.currentTime, audio.duration, true);
+    finishTrack();
+  });
+  audio.addEventListener('error', function () {
+    if (!currentTrack || !loaded) return;
+    var code = audio.error ? audio.error.code : 0;
+    if (!fallbackUsed && (code === 3 || code === 4)) {
+      fallbackUsed = true;
+      setMessage('Formato no admitido directamente; probando transcodificación MP3…');
+      loadAudio(true);
+    } else {
+      showPlaybackError(new Error('Error de audio ' + code));
+    }
+  });
+
+  playButton.addEventListener('click', toggle);
+  fullPlayButton.addEventListener('click', toggle);
+  document.addEventListener('keydown', function (event) {
+    if ((event.code !== 'Space' && event.key !== ' ' && event.keyCode !== 32) ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    var target = event.target;
+    if (target && (target.isContentEditable ||
+        (typeof target.closest === 'function' &&
+          target.closest('input, textarea, select, button, a[href], [role="button"], [contenteditable="true"]')))) {
+      return;
+    }
+    if (!currentTrack || playbackLocked) return;
+    event.preventDefault();
+    if (!event.repeat) toggle();
+  });
+  previousButton.addEventListener('click', previous);
+  document.getElementById('full-previous').addEventListener('click', previous);
+  nextButton.addEventListener('click', function () { next(true); });
+  document.getElementById('full-next').addEventListener('click', function () { next(true); });
+  shuffleButton.addEventListener('click', function () { setShuffle(!shuffle); });
+  repeatButton.addEventListener('click', cycleRepeat);
+  queueButton.addEventListener('click', function () {
+    document.getElementById('queue-panel').hidden = !document.getElementById('queue-panel').hidden;
+    if (!document.getElementById('queue-panel').hidden) document.getElementById('queue-close').focus();
+  });
+  document.getElementById('queue-close').addEventListener('click', function () {
+    document.getElementById('queue-panel').hidden = true;
+    queueButton.focus();
+  });
+  fullPlayerButton.addEventListener('click', function () {
+    document.getElementById('full-player').hidden = false;
+    document.getElementById('full-player-close').focus();
+  });
+  document.getElementById('full-player-close').addEventListener('click', function () {
+    document.getElementById('full-player').hidden = true;
+    fullPlayerButton.focus();
+  });
+  bindSeekBar(seekBar);
+  bindSeekBar(fullSeekBar);
+  volumeSlider.addEventListener('input', function () { setVolume(volumeSlider.value); });
+  volumeButton.addEventListener('click', function () {
+    setVolume(volume === 0 ? previousVolume * 100 : 0);
+  });
+  setVolume(volumeSlider.value);
+  [artist, fullArtist].forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (contextHandler && currentTrack && currentTrack.artistId) {
+        contextHandler('artist', currentTrack.artistId, currentTrack.artist);
+      }
+    });
+  });
+  [album, fullAlbum].forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (contextHandler && currentTrack && currentTrack.albumId) {
+        contextHandler('album', currentTrack.albumId, currentTrack.album);
+      }
+    });
+  });
+  transcodeButton.addEventListener('click', function () {
+    if (!currentTrack) return;
+    fallbackUsed = true;
+    setMessage('Solicitando transcodificación MP3…');
+    loadAudio(true);
+  });
+
+  root.SonarisKVPlayer = {
+    play: play,
+    playQueue: playQueue,
+    addToQueue: addToQueue,
+    insertNext: insertNext,
+    removeFromQueue: removeFromQueue,
+    moveInQueue: moveInQueue,
+    setShuffle: setShuffle,
+    cycleRepeat: cycleRepeat,
+    setQueueListener: function (listener) { queueListener = listener; notifyQueue(); },
+    setPlaybackListener: function (listener) { playbackListener = listener; notifyPlayback(); },
+    setLyricsListener: function (listener) { lyricsListener = listener; notifyLyrics(); },
+    getLyricsState: function () {
+      return {
+        track: currentTrack,
+        lines: currentLyrics ? currentLyrics.lines : [],
+        activeIndex: activeLyricIndex,
+        plainLyrics: plainLyrics,
+        status: lyricsStatus
+      };
+    },
+    setContextHandler: function (handler) { contextHandler = handler; },
+    getQueue: function () { return { tracks: queue.slice(), index: queueIndex }; },
+    getPlaybackState: function () {
+      var isPlaying = loaded && !audio.paused && !audio.ended;
+      return {
+        isPlaying: isPlaying,
+        positionSeconds: positionSeconds,
+        durationSeconds: getDuration()
+      };
+    },
+    setPlaybackLocked: setPlaybackLocked,
+    setVolumePreferenceContext: setVolumePreferenceContext,
+    setSynchronizedQueue: setSynchronizedQueue,
+    setSynchronizedPlayback: setSynchronizedPlayback,
+    isPlaybackLocked: function () { return playbackLocked; },
+    getCurrentTrack: function () { return currentTrack; },
+    next: function () { next(true); },
+    previous: previous,
+    toggle: toggle,
+    seek: seek,
+    seekToPosition: seekToPosition,
+    stop: stop
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
