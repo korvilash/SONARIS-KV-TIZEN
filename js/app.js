@@ -1580,6 +1580,13 @@
       if (line.hidden === visible) line.hidden = !visible;
       line.classList.toggle('is-current', index === state.activeIndex);
     });
+    // Si los versos visibles no caben (líneas largas), se quitan los últimos.
+    var lastVisible = start + size - 1;
+    var container = nowPlayingNodes.lyrics;
+    while (container.clientHeight > 0 && lastVisible > active && container.scrollHeight > container.clientHeight + 1) {
+      nowPlayingNodes.lines[lastVisible].hidden = true;
+      lastVisible -= 1;
+    }
   }
 
   function renderNowPlaying(track) {

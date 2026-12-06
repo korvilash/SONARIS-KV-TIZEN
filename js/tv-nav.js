@@ -208,6 +208,19 @@
       return focusElement(lastRect ? closestTo(lastRect, list) : list[0]);
     }
     var zone = region(current);
+    // En «Canción actual» no hay más controles que los de la barra: arriba y abajo
+    // desplazan la página para ver lo que la barra tapa.
+    if (zone === 'player' && document.querySelector('.library-items.is-now-playing')) {
+      var down = direction === 'down';
+      if (down && root.pageYOffset + root.innerHeight < document.documentElement.scrollHeight - 4) {
+        root.scrollBy(0, 120);
+        return true;
+      }
+      if (direction === 'up' && root.pageYOffset > 4) {
+        root.scrollBy(0, -120);
+        return true;
+      }
+    }
     var others = list.filter(function (element) { return element !== current; });
     var same = others.filter(function (element) { return region(element) === zone; });
     var target = trackRowTarget(current, others, direction) || pickAmong(current, same, direction);
