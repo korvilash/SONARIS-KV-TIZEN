@@ -410,11 +410,18 @@
     transcodeButton.hidden = fallbackUsed;
   }
 
+  var loadToken = 0;
+
   function loadAudio(compatibilityStream) {
     loaded = true;
+    // Cada carga nueva (otra canción o el reintento transcodificado) cancela el
+    // play() anterior: su rechazo no es un fallo real y no debe mostrarse.
+    loadToken += 1;
+    var token = loadToken;
     audio.src = currentApi.streamUrl(currentTrack.id, compatibilityStream ?
       { format: 'mp3', maxBitRate: 320 } : undefined);
     audio.play().then(function () {
+      if (token !== loadToken) return;
       if (synchronizedPlayback) {
         if (synchronizedPlayback.positionSeconds > 0) {
           audio.currentTime = synchronizedPlayback.positionSeconds;
@@ -426,7 +433,10 @@
       setPlayButton(!synchronizedPlayback || synchronizedPlayback.isPlaying);
       transcodeButton.hidden = true;
       setMessage('');
-    }).catch(showPlaybackError);
+    }).catch(function (error) {
+      if (token !== loadToken) return;
+      showPlaybackError(error);
+    });
   }
 
   function updateTrackDisplay(track) {
@@ -808,6 +818,7 @@
 
   function stop() {
     playbackGeneration += 1;
+    loadToken += 1;
     audio.pause();
     audio.removeAttribute('src');
     audio.load();

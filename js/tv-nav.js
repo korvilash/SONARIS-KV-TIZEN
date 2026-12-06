@@ -13,6 +13,7 @@
   var DIRECTIONS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
   var SEEK_SECONDS = 10;
   var EXIT_WINDOW_MS = 3000;
+  var HOLD_MS = 600;
   var FIELDS = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea';
   var FOCUSABLE = 'button, input, textarea, select, summary, [tabindex="0"]';
   // En orden: la primera abierta es la que está encima.
@@ -347,6 +348,34 @@
     return askExit();
   }
 
+  function emitStep(target, direction) {
+    return target.dispatchEvent(new root.CustomEvent('sonaris:step', { detail: direction, cancelable: true }));
+  }
+
+  // Mantener OK en una canción la pone a continuación; un toque corto la reproduce.
+  var holdTimer = 0;
+  var holdTarget = null;
+  var holdFired = false;
+
+  function startHold(target) {
+    holdTarget = target;
+    holdFired = false;
+    root.clearTimeout(holdTimer);
+    holdTimer = root.setTimeout(function () {
+      holdFired = true;
+      target.dispatchEvent(new root.CustomEvent('sonaris:longpress'));
+    }, HOLD_MS);
+  }
+
+  function endHold() {
+    root.clearTimeout(holdTimer);
+    var target = holdTarget;
+    var fired = holdFired;
+    holdTarget = null;
+    holdFired = false;
+    return target && !fired ? target : null;
+  }
+
   function seekBy(seconds) {
     var state = player().getPlaybackState();
     player().seekToPosition(Math.max(0, state.positionSeconds + seconds));
@@ -387,9 +416,16 @@
       if (target && target.matches('.seek-bar, #full-seek') &&
           (direction === 'left' || direction === 'right')) {
         seekBy(direction === 'right' ? SEEK_SECONDS : -SEEK_SECONDS);
+      } else if (target && target.hasAttribute('data-step') &&
+          (direction === 'left' || direction === 'right') && !emitStep(target, direction)) {
+        return true;
       } else {
         move(direction);
       }
+      return true;
+    }
+    if (code === KEY.ENTER && target && target.hasAttribute('data-long-press')) {
+      if (!event.repeat) startHold(target);
       return true;
     }
     if (code === KEY.ENTER && target) {
@@ -406,6 +442,14 @@
     if (storiesOpen() || !handle(event)) return;
     event.preventDefault();
     event.stopPropagation();
+  }, true);
+
+  root.addEventListener('keyup', function (event) {
+    if (event.keyCode !== KEY.ENTER || !holdTarget) return;
+    var target = endHold();
+    event.preventDefault();
+    event.stopPropagation();
+    if (target) target.click();
   }, true);
 
   document.addEventListener('focusin', function (event) {

@@ -47,6 +47,8 @@ define antes `TIZEN_SECURITY_PROFILE` (y `TIZEN_CLI` si `tizen` no está en el `
 | --- | --- |
 | Flechas | Mover el foco. En las listas, arriba/abajo cambian de canción e izquierda/derecha recorren sus botones |
 | OK | Pulsar; en un campo de texto, abrir el teclado |
+| Mantener OK sobre una canción | Ponerla a continuación en la cola (un toque corto la reproduce) |
+| Izquierda / derecha en un álbum destacado | Pasar al álbum destacado anterior o siguiente |
 | Atrás | Cerrar el teclado o el panel, volver, ir a Inicio y (pulsando otra vez) salir |
 | Reproducir / Pausa / Stop | Control de la reproducción |
 | Anterior / Siguiente | Cambiar de canción |

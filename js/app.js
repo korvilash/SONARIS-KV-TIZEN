@@ -305,16 +305,13 @@
   function refreshRitmoTrackActions() {
     var guest = isRitmoGuest();
     Array.prototype.forEach.call(document.querySelectorAll('.track-row'), function (row) {
-      var play = row.querySelector('.track-play');
-      var enqueue = row.querySelector('[aria-label^="Añadir a la cola:"]');
+      var play = row.querySelector('.track-title-link');
       if (play) {
-        setIcon(play, guest ? 'plus-dark' : 'play');
         var queueMode = ritmoSnapshot.queueMode || 'requests';
         play.setAttribute('aria-label', (guest ?
           (queueMode === 'open' ? 'Añadir a la cola ' : 'Solicitar canción ') : 'Reproducir ') +
-          (play.getAttribute('data-track-title') || 'canción'));
+          (play.textContent || 'canción'));
       }
-      if (enqueue) enqueue.hidden = guest;
     });
     Array.prototype.forEach.call(document.querySelectorAll('#queue-items .queue-row button'), function (button) {
       button.disabled = guest;
@@ -838,58 +835,27 @@
     };
     name.addEventListener('click', playSelectedTrack);
     card.appendChild(name);
+    // Artista y álbum son solo texto: la tarjeta es un único control. Se llega a
+    // ellos desde la barra del reproductor.
     var artistName = track.artist || fallbackArtist || '';
-    var artistId = track.artistId || fallbackArtistId;
-    var artistLink = document.createElement(artistId ? 'button' : 'span');
-    artistLink.className = 'card-subtitle track-artist' + (artistId ? ' context-inline-link' : '');
+    var artistLink = document.createElement('span');
+    artistLink.className = 'card-subtitle track-artist';
     artistLink.textContent = artistName;
-    if (artistId) {
-      artistLink.type = 'button';
-      artistLink.addEventListener('click', function () {
-        openArtist({ id: artistId, name: artistName });
-      });
-    }
     card.appendChild(artistLink);
     var albumName = track.album || '';
-    var albumLink = document.createElement(track.albumId ? 'button' : 'span');
-    albumLink.className = 'track-album' + (track.albumId ? ' context-inline-link' : '');
-    albumLink.textContent = albumName;
-    if (track.albumId) {
-      albumLink.type = 'button';
-      albumLink.addEventListener('click', function () {
-        openAlbum({
-          id: track.albumId,
-          name: albumName,
-          artist: artistName,
-          artistId: artistId,
-          coverArt: track.coverArt
-        });
-      });
+    if (albumName) {
+      var albumLink = document.createElement('span');
+      albumLink.className = 'track-album';
+      albumLink.textContent = albumName;
+      card.appendChild(albumLink);
     }
-    if (albumName || track.albumId) card.appendChild(albumLink);
     row.appendChild(card);
 
-    var play = document.createElement('button');
-    play.type = 'button';
-    play.className = 'track-play';
-    setIcon(play, isRitmoGuest() ? 'plus-dark' : 'play');
-    play.setAttribute('data-track-title', track.title || 'canción');
-    play.setAttribute('aria-label', (isRitmoGuest() ? 'Sugerir ' : 'Reproducir ') +
-      (track.title || 'canción'));
-    play.addEventListener('click', playSelectedTrack);
-    row.appendChild(play);
-
-    var playNext = document.createElement('button');
-    playNext.type = 'button';
-    playNext.className = 'track-queue track-play-next';
-    setIcon(playNext, 'play-next');
-    playNext.setAttribute('aria-label', 'Reproducir a continuación: ' + (track.title || 'canción'));
-    playNext.title = 'Reproducir a continuación';
-    // Un invitado de Ritmo no decide el orden: solo puede sugerir.
-    playNext.hidden = isRitmoGuest();
-    playNext.addEventListener('click', function () {
+    // Un solo control por canción: OK la reproduce y mantener OK la pone la siguiente.
+    name.setAttribute('data-long-press', '');
+    name.addEventListener('sonaris:longpress', function () {
       if (isRitmoGuest()) return;
-      // Con el reproductor parado no hay barra ni cola a la vista: se reproduce ya.
+      // Con el reproductor parado no hay cola a la vista: se reproduce ya.
       if (!SonarisKVPlayer.getCurrentTrack()) {
         SonarisKVPlayer.playQueue([track], api, 0);
         return;
@@ -897,64 +863,6 @@
       SonarisKVPlayer.insertNext(track);
       setMessage('Sonará a continuación');
     });
-    row.appendChild(playNext);
-
-    var enqueue = document.createElement('button');
-    enqueue.type = 'button';
-    enqueue.className = 'track-queue';
-    setIcon(enqueue, 'plus');
-    enqueue.setAttribute('aria-label', 'Añadir a la cola: ' + (track.title || 'canción'));
-    enqueue.hidden = isRitmoGuest();
-    enqueue.addEventListener('click', function () {
-      if (isRitmoGuest()) {
-        queueTracksOrSuggest([track], 0, true, enqueue);
-        return;
-      }
-      if (!SonarisKVPlayer.getCurrentTrack()) {
-        SonarisKVPlayer.playQueue([track], api, 0);
-        return;
-      }
-      SonarisKVPlayer.addToQueue(track);
-      setMessage('Añadida a la cola');
-    });
-    row.appendChild(enqueue);
-
-    var addToPlaylist = document.createElement('button');
-    addToPlaylist.type = 'button';
-    addToPlaylist.className = 'track-queue track-add-playlist';
-    var addToPlaylistIcon = createIcon('add-to-playlist');
-    addToPlaylist.appendChild(addToPlaylistIcon);
-    addToPlaylist.setAttribute('aria-label', 'Añadir a una playlist: ' + (track.title || 'canción'));
-    addToPlaylist.addEventListener('click', function () { openPlaylistPicker(track); });
-    row.appendChild(addToPlaylist);
-
-    var favorite = document.createElement('button');
-    var isStarred = Boolean(track.starred);
-    function updateFavoriteButton() {
-      favorite.className = 'track-favorite' + (isStarred ? ' is-active' : '');
-      setIcon(favorite, isStarred ? 'heart-filled' : 'heart');
-      favorite.setAttribute('aria-label', (isStarred ? 'Quitar de' : 'Añadir a') + ' favoritos: ' +
-        (track.title || 'canción'));
-      favorite.setAttribute('aria-pressed', String(isStarred));
-    }
-    favorite.type = 'button';
-    updateFavoriteButton();
-    favorite.addEventListener('click', function () {
-      favorite.disabled = true;
-      api.setStarred(track.id, !isStarred).then(function () {
-        isStarred = !isStarred;
-        track.starred = isStarred ? new Date().toISOString() : null;
-        updateFavoriteButton();
-        setMessage(isStarred ? 'Añadida a favoritos' : 'Quitada de favoritos');
-        if (!isStarred && activeSection === 'playlists') {
-          row.remove();
-          playlistsView.refresh();
-        }
-      }).catch(showError).then(function () {
-        favorite.disabled = false;
-      });
-    });
-    row.appendChild(favorite);
 
     if (isOwnedPlaylist(playlist)) {
       var remove = document.createElement('button');
@@ -1535,6 +1443,17 @@
       action.setAttribute('aria-label', 'Abrir álbum ' + (album.name || 'destacado'));
       action.tabIndex = index === 0 ? 0 : -1;
       action.addEventListener('click', function () { openAlbum(album); });
+      // Con el mando, izquierda y derecha pasan de un álbum destacado a otro.
+      action.setAttribute('data-step', '');
+      action.addEventListener('sonaris:step', function (event) {
+        var step = event.detail === 'right' ? 1 : -1;
+        if (slides.length < 2) return;
+        event.preventDefault();
+        event.stopPropagation();
+        activeIndex = (activeIndex + step + slides.length) % slides.length;
+        showSlide(activeIndex);
+        slides[activeIndex].querySelector('.home-feature-action').focus({ preventScroll: true });
+      });
       copy.appendChild(eyebrow);
       copy.appendChild(name);
       copy.appendChild(artist);
@@ -1564,6 +1483,7 @@
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'home-feature-thumb';
+      button.tabIndex = -1;
       button.setAttribute('aria-label', 'Mostrar álbum ' + (album.name || 'destacado'));
       button.setAttribute('aria-pressed', String(index === 0));
       var image = document.createElement('img');
@@ -1581,14 +1501,9 @@
     });
 
     var activeIndex = 0;
+    // En la TV no rota solo: el cambio constante de portadas gigantes frena el mando.
     function startRotation() {
       stopHomeFeatureRotation();
-      if (slides.length < 2) return;
-      homeFeatureTimer = window.setInterval(function () {
-        if (slides[activeIndex].querySelector('.home-feature-action') === document.activeElement) return;
-        activeIndex = (activeIndex + 1) % slides.length;
-        showSlide(activeIndex);
-      }, 3500);
     }
 
     showSlide(0);

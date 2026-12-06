@@ -52,3 +52,70 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 #playlist-editor .overlay-card input,
 #playlist-editor .overlay-card textarea { display: block; width: 100%; box-sizing: border-box; }
 #playlist-editor-save { display: block; margin-top: 1rem; }
+
+/* ---- Rendimiento con el mando ------------------------------------------
+   El procesador de la TV no aguanta transiciones, sombras grandes ni capas
+   animadas mientras se mueve el foco: todo cambia al instante. */
+.app *, .overlay-panel * { transition: none !important; }
+.app:not([data-section="wrapped"]) .library-items > * { animation: none !important; }
+.home-row { scroll-behavior: auto; scroll-snap-type: none; }
+.cover, .artist-image, .artist-image-placeholder, .track-cover, .home-feature-cover,
+.home-favorite-item-cover { box-shadow: none !important; }
+.app:not(.is-connect-screen) .library-card, .app:not(.is-connect-screen) .playlist-card,
+.app:not(.is-connect-screen) .library-card:hover, .app:not(.is-connect-screen) .playlist-card:hover,
+.app[data-section] .library-items .library-card:hover, .app[data-section] .home-row > .library-card:hover {
+  box-shadow: none; transform: none;
+}
+.app[data-section] .library-card:hover .cover, .app[data-section] .artist-card:hover .artist-image { box-shadow: none; }
+.app:not(.is-connect-screen) .library-card:focus, .app:not(.is-connect-screen) .playlist-card:focus-within {
+  background: linear-gradient(145deg, #253329, #141c16 78%);
+  box-shadow: 0 0 0 7px rgba(var(--tone), .55); transform: none;
+}
+.app[data-section] .discovery-genre:hover { filter: none; transform: none; }
+.app:not(.is-connect-screen) .track-play:hover { transform: none; }
+
+/* Álbumes destacados: sin rotación ni fundidos; se cambia con izquierda y derecha. */
+.home-feature { box-shadow: none; }
+.home-feature-slide { background: #171a17; }
+.home-feature-slide:not(.is-active) { display: none; }
+.home-feature-cover, .home-feature-slide.is-active .home-feature-cover {
+  transform: translateY(-50%); box-shadow: none;
+}
+.home-feature-copy { opacity: 1; transform: none; }
+.home-feature-action:focus { transform: none; }
+.home-feature-thumb { pointer-events: none; }
+
+/* Pantalla de conexión: al escribir, solo se repinta el campo. */
+.connect-view { box-shadow: none; background: #0f0d0b; }
+.connect-view::before, .connect-gallery::before, .connect-gallery::after { display: none !important; }
+.connect-gallery { background: none; }
+.connect-gallery-backdrop { filter: none !important; transform: none !important; opacity: .35 !important; }
+.connect-gallery-backdrop:not(.is-loaded) { opacity: 0 !important; }
+.connect-gallery-image, .connect-gallery-group.is-active .connect-gallery-image {
+  box-shadow: none; transform: none;
+}
+.connect-gallery-group { transition: none; }
+.connect-gallery-progress { display: none; }
+
+/* Cada canción es una sola tarjeta: la fila entera recibe el foco. */
+.track-row { position: relative; }
+.track-row .track-title-link::after { position: absolute; inset: 0; z-index: 1; content: ""; }
+.track-row .track-title-link:focus { outline: none; box-shadow: none; }
+.track-row:focus-within {
+  border-color: #fff; background: #2f3a31; outline: 3px solid #fff; outline-offset: 2px;
+  box-shadow: 0 0 0 7px rgba(var(--tone), .55);
+}
+.track-row .track-remove, .track-row .track-queue { position: relative; z-index: 2; }
+.track-row .track-artist, .track-row .track-album { pointer-events: none; }
+
+/* Favoritos de inicio: la tarjeta entera es el botón de reproducir. */
+.app:not(.is-connect-screen) .home-favorite-item { position: relative; }
+.app:not(.is-connect-screen) .home-favorite-item > .home-favorite-play {
+  position: absolute; inset: 0; width: 100%; min-width: 0; height: 100%; min-height: 0;
+  border-radius: 14px; background: transparent; color: transparent;
+}
+.home-favorite-play .ui-icon { display: none; }
+.app:not(.is-connect-screen) .home-favorite-item:focus-within {
+  border-color: #fff; outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px rgba(var(--tone), .55);
+}
+.app:not(.is-connect-screen) .home-favorite-item > .home-favorite-play:focus { outline: none; box-shadow: none; }
