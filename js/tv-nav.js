@@ -356,6 +356,7 @@
   var holdTimer = 0;
   var holdTarget = null;
   var holdFired = false;
+  var holdSeen = 0;
 
   function startHold(target) {
     holdTarget = target;
@@ -425,7 +426,10 @@
       return true;
     }
     if (code === KEY.ENTER && target && target.hasAttribute('data-long-press')) {
-      if (!event.repeat) startHold(target);
+      // La TV repite el keydown sin marcar repeat: solo cuenta el primero de la pulsación.
+      var now = Date.now();
+      if (holdTarget !== target || now - holdSeen > 400) startHold(target);
+      holdSeen = now;
       return true;
     }
     if (code === KEY.ENTER && target) {

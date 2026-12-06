@@ -119,3 +119,13 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
   border-color: #fff; outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px rgba(var(--tone), .55);
 }
 .app:not(.is-connect-screen) .home-favorite-item > .home-favorite-play:focus { outline: none; box-shadow: none; }
+
+/* El foco lo lleva la tarjeta entera, no el botón del título. */
+.app .track-row .track-title-link:focus, .app .track-row .track-title-link:focus-visible,
+.app .track-row .track-title-link:hover {
+  outline: none !important; box-shadow: none !important; background: transparent !important;
+}
+.app .track-row .track-title-link { border: 0; padding: 0; text-align: left; background: transparent; }
+.app:not(.is-connect-screen) .home-favorite-item > .home-favorite-play:focus {
+  outline: none !important; box-shadow: none !important; background: transparent !important;
+}

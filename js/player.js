@@ -411,17 +411,48 @@
   }
 
   var loadToken = 0;
+  var loadWatchdog = null;
+  var streamMode = '';
+  var STREAM_START_TIMEOUT_MS = 12000;
+  var TRANSCODES = {
+    mp3: { format: 'mp3', maxBitRate: 320, estimateContentLength: 'true' },
+    opus: { format: 'opus', maxBitRate: 192, estimateContentLength: 'true' }
+  };
 
-  function loadAudio(compatibilityStream) {
+  function clearWatchdog() {
+    if (loadWatchdog !== null) root.clearTimeout(loadWatchdog);
+    loadWatchdog = null;
+  }
+
+  // Directo -> MP3 -> Opus. Devuelve false si ya no quedan alternativas.
+  function retryWithCompatibility() {
+    var next = streamMode === '' ? 'mp3' : streamMode === 'mp3' ? 'opus' : '';
+    if (!next) return false;
+    fallbackUsed = true;
+    setMessage(next === 'mp3' ? 'Formato no admitido directamente; probando transcodificación MP3…' :
+      'El MP3 no arrancó; probando transcodificación Opus…');
+    loadAudio(next);
+    return true;
+  }
+
+  function loadAudio(mode) {
     loaded = true;
+    streamMode = mode === true ? 'mp3' : (mode || '');
     // Cada carga nueva (otra canción o el reintento transcodificado) cancela el
     // play() anterior: su rechazo no es un fallo real y no debe mostrarse.
     loadToken += 1;
+    clearWatchdog();
     var token = loadToken;
-    audio.src = currentApi.streamUrl(currentTrack.id, compatibilityStream ?
-      { format: 'mp3', maxBitRate: 320 } : undefined);
+    audio.src = currentApi.streamUrl(currentTrack.id, streamMode ? TRANSCODES[streamMode] : undefined);
+    // Si el audio no llega a sonar (la TV a veces se queda esperando), se prueba el siguiente formato.
+    loadWatchdog = root.setTimeout(function () {
+      loadWatchdog = null;
+      if (token !== loadToken) return;
+      if (!retryWithCompatibility()) showPlaybackError(new Error('el servidor no envía audio'));
+    }, STREAM_START_TIMEOUT_MS);
     audio.play().then(function () {
       if (token !== loadToken) return;
+      clearWatchdog();
       if (synchronizedPlayback) {
         if (synchronizedPlayback.positionSeconds > 0) {
           audio.currentTime = synchronizedPlayback.positionSeconds;
@@ -487,7 +518,9 @@
     if (!track || !currentApi) return;
     playbackGeneration += 1;
     currentTrack = track;
-    fallbackUsed = !!compatibilityStream;
+    // Tizen no reproduce bien el FLAC directo: se pide ya transcodificado.
+    var lossless = /flac/i.test(String(track.suffix || track.contentType || ''));
+    fallbackUsed = !!compatibilityStream || lossless;
     synchronizedPlayback = syncState || null;
     nowPlayingSent = false;
     scrobbled = false;
@@ -522,7 +555,7 @@
     document.getElementById('full-duration').textContent = clock(track.duration);
     transcodeButton.hidden = true;
     setMessage('Preparando reproducción…');
-    loadAudio(fallbackUsed);
+    loadAudio(fallbackUsed ? 'mp3' : '');
   }
 
   function play(track, api, compatibilityStream) {
@@ -819,6 +852,7 @@
   function stop() {
     playbackGeneration += 1;
     loadToken += 1;
+    clearWatchdog();
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
@@ -856,13 +890,10 @@
   audio.addEventListener('error', function () {
     if (!currentTrack || !loaded) return;
     var code = audio.error ? audio.error.code : 0;
-    if (!fallbackUsed && (code === 3 || code === 4)) {
-      fallbackUsed = true;
-      setMessage('Formato no admitido directamente; probando transcodificación MP3…');
-      loadAudio(true);
-    } else {
-      showPlaybackError(new Error('Error de audio ' + code));
-    }
+    clearWatchdog();
+    if ((code === 3 || code === 4) && retryWithCompatibility()) return;
+    showPlaybackError(new Error('Error de audio ' + code +
+      (audio.error && audio.error.message ? ' (' + audio.error.message + ')' : '')));
   });
 
   playButton.addEventListener('click', toggle);
