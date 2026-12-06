@@ -72,6 +72,7 @@
   var carouselUpdates = [];
   var nowPlayingNodes = null;
   var nowPlayingTrackId = null;
+  var NOW_PLAYING_LYRIC_WINDOW = 7;
   var appToastTimer = null;
   var playlistsView = SonarisPlaylistsView.create({ items: document.getElementById('library-items') });
   var listenView = SonarisListenView.create({
@@ -226,6 +227,16 @@
   function setMessage(text) {
     message.textContent = text || '';
     message.hidden = !text;
+  }
+  // En «Canción actual» la barra del reproductor lleva todos los controles; en el
+  // resto de secciones solo informa (sin botones ni foco).
+  function setNowPlayingMode(on) {
+    items.classList.toggle('is-now-playing', on);
+    var bar = document.getElementById('player-bar');
+    if (!bar) return;
+    bar.classList.toggle('is-full-controls', on);
+    if (on) bar.removeAttribute('inert');
+    else bar.setAttribute('inert', '');
   }
   function showToast(text) {
     var toast = document.getElementById('app-toast');
@@ -861,7 +872,7 @@
         return;
       }
       SonarisKVPlayer.insertNext(track);
-      setMessage('Sonará a continuación');
+      showToast('Sonará a continuación: ' + (track.title || 'canción'));
     });
 
     if (isOwnedPlaylist(playlist)) {
@@ -994,7 +1005,7 @@
     clearItems();
     items.classList.remove('is-home');
     items.classList.add('is-list');
-    items.classList.remove('is-now-playing');
+    setNowPlayingMode(false);
     items.classList.remove('is-search-results');
     title.textContent = album.name || 'Canciones';
     backButton.hidden = false;
@@ -1095,7 +1106,7 @@
     clearItems();
     items.classList.remove('is-home');
     items.classList.remove('is-list');
-    items.classList.remove('is-now-playing');
+    setNowPlayingMode(false);
     items.classList.remove('is-search-results');
     title.textContent = artist.name || 'Artista';
     backButton.hidden = false;
@@ -1545,44 +1556,37 @@
       nowPlayingNodes.sourceLines = lines;
       nowPlayingNodes.lines = [];
       nowPlayingNodes.lyrics.textContent = '';
+      // Letras fijas: no se puede seleccionar ni desplazar, solo se enseña una
+      // ventana de versos alrededor del actual.
       lines.forEach(function (line) {
-        var element = document.createElement('button');
-        element.type = 'button';
+        var element = document.createElement('div');
         element.className = 'now-playing-lyric-line';
-        element.textContent = line.text || '\u00a0';
-        element.setAttribute('aria-label', 'Ir al verso: ' + (line.text || 'verso sin texto'));
-        element.addEventListener('click', function () {
-          SonarisKVPlayer.seekToPosition(line.time);
-        });
+        element.textContent = line.text || ' ';
+        element.hidden = true;
         nowPlayingNodes.lyrics.appendChild(element);
         nowPlayingNodes.lines.push(element);
       });
+      nowPlayingNodes.activeIndex = -2;
     }
 
+    var active = Math.max(0, state.activeIndex);
+    if (nowPlayingNodes.activeIndex === state.activeIndex) return;
+    nowPlayingNodes.activeIndex = state.activeIndex;
+    var total = nowPlayingNodes.lines.length;
+    var size = Math.min(NOW_PLAYING_LYRIC_WINDOW, total);
+    var start = Math.max(0, Math.min(active - 2, total - size));
     nowPlayingNodes.lines.forEach(function (line, index) {
-      var active = index === state.activeIndex;
-      line.classList.toggle('is-current', active);
-      line.classList.toggle('is-context', !active &&
-        state.activeIndex >= 0 && Math.abs(index - state.activeIndex) <= 2);
-      if (active) line.setAttribute('aria-current', 'true');
-      else line.removeAttribute('aria-current');
+      var visible = index >= start && index < start + size;
+      if (line.hidden === visible) line.hidden = !visible;
+      line.classList.toggle('is-current', index === state.activeIndex);
     });
-
-    var activeLine = nowPlayingNodes.lines[state.activeIndex];
-    if (activeLine) {
-      var containerRect = nowPlayingNodes.lyrics.getBoundingClientRect();
-      var lineRect = activeLine.getBoundingClientRect();
-      var centeredTop = nowPlayingNodes.lyrics.scrollTop + lineRect.top - containerRect.top -
-        (nowPlayingNodes.lyrics.clientHeight - lineRect.height) / 2;
-      nowPlayingNodes.lyrics.scrollTop = Math.max(0, centeredTop);
-    }
   }
 
   function renderNowPlaying(track) {
     clearItems();
     items.classList.remove('is-home');
     items.classList.remove('is-list');
-    items.classList.add('is-now-playing');
+    setNowPlayingMode(true);
     items.classList.remove('is-search-results');
     nowPlayingNodes = null;
     nowPlayingTrackId = track && track.id !== undefined ? String(track.id) : null;
@@ -3114,7 +3118,7 @@
     items.classList.toggle('is-list', section === 'favorites' || section === 'playlists');
     items.classList.toggle('is-albums', section === 'albums');
     items.classList.toggle('is-artists', section === 'artists');
-    items.classList.toggle('is-now-playing', section === 'now-playing');
+    setNowPlayingMode(section === 'now-playing');
     items.classList.toggle('is-ritmo', section === 'ritmo');
     items.classList.toggle('is-social', section === 'social');
     items.classList.toggle('is-listen', section === 'listen' || section === 'wrapped');
@@ -3252,7 +3256,7 @@
     clearItems();
     items.classList.remove('is-home');
     items.classList.remove('is-list');
-    items.classList.remove('is-now-playing');
+    setNowPlayingMode(false);
     items.classList.remove('is-ritmo');
     items.classList.remove('is-social');
     items.classList.add('is-search-results');

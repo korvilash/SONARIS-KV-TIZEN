@@ -213,7 +213,10 @@
     var target = trackRowTarget(current, others, direction) || pickAmong(current, same, direction);
     if (!target && zone === 'nav' && direction === 'down') {
       var content = others.filter(function (element) { return region(element) === 'content'; });
-      target = pickAmong(current, content, direction) || content[0];
+      // «Canción actual» no tiene controles en el contenido: se baja a la barra.
+      var barControls = others.filter(function (element) { return region(element) === 'player'; });
+      target = pickAmong(current, content, direction) || content[0] ||
+        (barControls.indexOf(byId('play-toggle')) >= 0 ? byId('play-toggle') : barControls[0]);
     } else if (!target && zone === 'content' && direction === 'up') {
       target = document.querySelector('.tab.is-active');
     } else if (!target && zone === 'content' && direction === 'down') {

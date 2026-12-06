@@ -129,3 +129,42 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 .app:not(.is-connect-screen) .home-favorite-item > .home-favorite-play:focus {
   outline: none !important; box-shadow: none !important; background: transparent !important;
 }
+
+/* ---- Barra del reproductor ---------------------------------------------
+   En «Canción actual» lleva todos los controles; en el resto solo informa. */
+.app { -webkit-user-select: none; user-select: none; }
+.app:not(.is-connect-screen) .player-bar {
+  grid-template-columns: minmax(220px, 1fr) minmax(300px, 1.4fr) !important;
+  grid-template-areas: "track progress" !important;
+  min-height: 90px;
+  box-shadow: none;
+  background: #151a16;
+}
+.player-bar:not(.is-full-controls) .player-controls,
+.player-bar:not(.is-full-controls) .player-extras { display: none !important; }
+.player-bar.is-full-controls .player-track { display: none; }
+.app:not(.is-connect-screen) .player-bar.is-full-controls {
+  grid-template-columns: auto minmax(300px, 1fr) auto !important;
+  grid-template-areas: "controls progress extras" !important;
+}
+.player-bar.is-full-controls #full-player-open { display: none; }
+.player-bar .player-extras { gap: .6rem; }
+
+/* Letras fijas: sin desplazamiento, selección ni efectos. */
+.now-playing-scene { box-shadow: none; height: clamp(560px, 70vh, 800px); }
+.now-playing-scene::before { filter: none; transform: none; opacity: .35; background-image: var(--now-playing-backdrop); }
+.now-playing-scene:hover .now-playing-cover { transform: none; }
+.now-playing-cover, .now-playing-art::before { box-shadow: none; }
+.now-playing-lyrics {
+  overflow: hidden; justify-content: center; scroll-behavior: auto; pointer-events: none;
+  -webkit-user-select: none; user-select: none;
+}
+.now-playing-lyric-line {
+  margin: .3rem 0; cursor: default; transition: none; transform: none; text-shadow: none;
+  color: rgba(245, 245, 240, .55); opacity: 1;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.now-playing-lyric-line[hidden] { display: none; }
+.now-playing-lyric-line.is-current {
+  color: #fff; transform: none; text-shadow: none; font-size: clamp(1.55rem, 2.4vw, 2.35rem);
+}
