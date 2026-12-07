@@ -58,6 +58,14 @@ define antes `TIZEN_SECURITY_PROFILE` (y `TIZEN_CLI` si `tizen` no está en el `
 En las historias del Wrapped, izquierda/derecha cambian de historia, arriba/abajo eligen
 respuesta o botón, y Atrás cierra.
 
+## Secciones y búsquedas
+
+- Al cambiar de sección, cada una conserva lo que tenía abierto (playlist, álbum, artista o
+  resultados) y vuelve a la canción o tarjeta en la que pulsaste OK. Pulsar la sección en la
+  que ya estás lleva a su portada.
+- OK en el buscador vacío muestra las búsquedas recientes: los últimos 20 artistas, álbumes y
+  canciones elegidos en los resultados. Se guardan en la TV por servidor y usuario.
+
 ## Diferencias con la versión de PC
 
 - El volumen se controla con el mando: no hay deslizador.

@@ -231,7 +231,7 @@
       target = pickAmong(current, content, direction) || content[0] ||
         (barControls.indexOf(byId('play-toggle')) >= 0 ? byId('play-toggle') : barControls[0]);
     } else if (!target && zone === 'content' && direction === 'up') {
-      target = document.querySelector('.tab.is-active');
+      target = document.querySelector('.tab.is-active') || byId('search-query');
     } else if (!target && zone === 'content' && direction === 'down') {
       var bar = others.filter(function (element) { return region(element) === 'player'; });
       target = byId('play-toggle') && bar.indexOf(byId('play-toggle')) >= 0
@@ -319,6 +319,7 @@
   }
 
   api.isEditing = function () { return editing !== null; };
+  api.focus = focusElement;
 
   function closeOverlay(overlay) {
     byId(overlay[1]).click();

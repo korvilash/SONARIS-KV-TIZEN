@@ -188,3 +188,17 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 /* Espacio para bajar la página y ver el álbum por encima de la barra. */
 .now-playing-scene { height: clamp(520px, 64vh, 740px); }
 .app:not(.is-connect-screen) .library-items.is-now-playing { padding-bottom: 220px; }
+
+/* Búsquedas recientes: lo que se eligió en los resultados. */
+.recent-searches { grid-column: 1 / -1; min-width: 0; }
+.recent-searches-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .9rem; }
+.recent-searches-heading h2 { margin: 0; font-size: 1.25rem; }
+.app:not(.is-connect-screen) .recent-searches-clear { min-height: 40px; padding: .35rem 1rem; border-radius: 999px; }
+.recent-search-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1rem; }
+.recent-search { display: flex; align-items: center; gap: .5rem; min-width: 0; padding-right: .6rem; border-radius: 14px; background: #1a1a1a; }
+.app:not(.is-connect-screen) .recent-search-open { display: flex; flex: 1; min-width: 0; align-items: center; gap: .85rem; padding: .55rem; border: 0; border-radius: 13px; background: transparent; text-align: left; }
+.recent-search-cover { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 9px; object-fit: cover; background-color: #262626; }
+.recent-search-cover.is-artist { border-radius: 50%; }
+.recent-search-copy { display: flex; min-width: 0; flex-direction: column; gap: .2rem; }
+.recent-search-copy > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app:not(.is-connect-screen) .recent-search-remove { flex: 0 0 auto; width: 40px; min-width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 50%; font-size: 1.3rem; }
