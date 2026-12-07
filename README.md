@@ -6,7 +6,8 @@ la biblioteca, las playlists, las letras, Ritmo, Social, Listen y el Wrapped, y 
 con el mando de la TV.
 
 > **Estado:** probado en un navegador de escritorio simulando las teclas del mando, con un
-> Navidrome de pruebas. **Todavía no se ha probado en un televisor real.**
+> Navidrome de pruebas. Una versión anterior se probó en un televisor real y funcionó bien;
+> **los cambios posteriores aún no se han probado en la tele.**
 
 ## Requisitos
 
