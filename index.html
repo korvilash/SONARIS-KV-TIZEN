@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111111">
   <title>Sonaris-KV</title>
   <link rel="stylesheet" href="styles.css?v=97">
-  <link rel="stylesheet" href="tv.css?v=7">
+  <link rel="stylesheet" href="tv.css?v=8">
 </head>
 <body>
   <main id="app-shell" class="app is-connect-screen">
@@ -266,19 +266,49 @@
   </section>
   <section id="phone-mode" class="phone-mode is-idle" aria-label="Conectar móvil" hidden>
     <header class="phone-header">
-      <p id="phone-status" role="status"></p>
+      <p class="phone-brand">SONARIS-KV</p>
+      <p id="phone-status" class="phone-chip" role="status"></p>
       <button id="phone-exit" type="button">Salir</button>
     </header>
-    <div class="phone-body">
-      <div class="phone-art"><img id="phone-cover" alt="" hidden></div>
-      <div class="phone-info">
-        <h2 id="phone-title"></h2>
-        <p id="phone-artist"></p>
-        <p id="phone-album"></p>
-        <div id="phone-lyrics" class="phone-lyrics"></div>
+
+    <div class="phone-wait">
+      <div class="phone-radar" aria-hidden="true">
+        <span></span><span></span><span></span>
+        <img src="assets/sonaris-logo.png" alt="">
+      </div>
+      <h2>Pon música en el móvil</h2>
+      <p id="phone-wait-status" role="status"></p>
+      <ol class="phone-steps">
+        <li><b>1</b>El móvil y la TV en la misma Wi-Fi</li>
+        <li><b>2</b>Abre Sonaris KV en el móvil</li>
+        <li><b>3</b>Entra en Más → Tele</li>
+      </ol>
+      <div class="phone-equalizer" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
       </div>
     </div>
+
+    <section id="phone-scene" class="now-playing-scene" aria-label="Canción actual y letras sincronizadas">
+      <div class="now-playing-track-panel">
+        <div class="now-playing-art"><img id="phone-cover" class="now-playing-cover" alt="" hidden></div>
+        <div class="now-playing-info">
+          <h2 id="phone-title" class="now-playing-title"></h2>
+          <p id="phone-album" class="now-playing-album"></p>
+          <p id="phone-artist" class="now-playing-artist"></p>
+        </div>
+      </div>
+      <section class="now-playing-lyrics-panel" aria-label="Letras sincronizadas">
+        <div class="now-playing-lyrics-header">
+          <h2>Letras</h2>
+          <span id="phone-lyrics-status" class="now-playing-lyrics-status"></span>
+        </div>
+        <div id="phone-lyrics" class="now-playing-lyrics" aria-live="off"></div>
+        <p id="phone-lyrics-message" class="now-playing-lyrics-message" role="status"></p>
+      </section>
+    </section>
+
     <div class="phone-progress">
+      <span id="phone-playing" class="phone-playing" aria-hidden="true"></span>
       <span id="phone-elapsed">0:00</span>
       <div class="phone-progress-bar"><div id="phone-progress-fill"></div></div>
       <span id="phone-duration">0:00</span>
@@ -302,7 +332,7 @@
   <script src="js/search-view.js?v=1"></script>
   <script src="js/app.js?v=86"></script>
   <script src="js/tabs-reveal.js?v=1"></script>
-  <script src="js/phone-mode.js?v=1"></script>
+  <script src="js/phone-mode.js?v=2"></script>
   <script src="js/tv-nav.js?v=6"></script>
 </body>
 </html>

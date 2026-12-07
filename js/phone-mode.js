@@ -27,11 +27,16 @@
   var lyrics = [];
   var plain = '';
   var shownLine = -2;
+  var lyricsTimer = null;
+  var lyricsMissing = false;
   var opener = null;
 
   function isOpen() { return !view.hidden; }
 
-  function setStatus(text) { byId('phone-status').textContent = text; }
+  function setStatus(text) {
+    byId('phone-status').textContent = text;
+    byId('phone-wait-status').textContent = text;
+  }
 
   function publish(event, data, to) {
     var target = to || owner;
@@ -93,13 +98,13 @@
   }
 
   function lyricLine(text, active) {
-    var row = document.createElement('p');
-    row.className = active ? 'phone-line is-current' : 'phone-line';
+    var row = document.createElement('div');
+    row.className = active ? 'now-playing-lyric-line is-current' : 'now-playing-lyric-line';
     row.textContent = text || '♪';
     return row;
   }
 
-  // Unos pocos versos alrededor del que suena; sin tiempos, la letra tal cual.
+  // Como «Canción actual»: unos versos alrededor del que suena.
   function paintLyrics(force) {
     var active = -1;
     var now = position();
@@ -107,35 +112,73 @@
     if (!force && active === shownLine) return;
     shownLine = active;
     var box = byId('phone-lyrics');
+    var message = byId('phone-lyrics-message');
     box.textContent = '';
+    box.hidden = !lyrics.length && !plain;
+    message.hidden = !box.hidden;
+    message.textContent = lyricsMissing ? 'No encontramos letras para esta canción.' : 'Buscando letras…';
+    byId('phone-lyrics-status').textContent = lyrics.length ? 'SINCRONIZADAS' :
+      plain ? 'SIN MARCAS DE TIEMPO' : lyricsMissing ? 'NO DISPONIBLES' : 'BUSCANDO…';
+    var rows = [];
+    var focus = 0;
     if (lyrics.length) {
       var from = Math.max(0, Math.min(active - 2, lyrics.length - VISIBLE_LINES));
-      lyrics.slice(from, from + VISIBLE_LINES).forEach(function (line, index) {
-        box.appendChild(lyricLine(line.text, from + index === active));
+      focus = Math.max(0, active - from);
+      rows = lyrics.slice(from, from + VISIBLE_LINES).map(function (line, index) {
+        return lyricLine(line.text, from + index === active);
       });
     } else if (plain) {
-      plain.split(/\r?\n/).slice(0, VISIBLE_LINES + 2).forEach(function (line) {
-        box.appendChild(lyricLine(line, false));
-      });
+      rows = plain.split(/\r?\n/).slice(0, VISIBLE_LINES + 2).map(function (line) { return lyricLine(line, false); });
     }
+    rows.forEach(function (row) { box.appendChild(row); });
+    // Si los versos no caben (líneas largas), se quitan los últimos.
+    var last = rows.length - 1;
+    while (box.clientHeight > 0 && last > focus && box.scrollHeight > box.clientHeight + 1) {
+      rows[last].hidden = true;
+      last -= 1;
+    }
+  }
+
+  function paintPlaying() {
+    byId('phone-playing').classList.toggle('is-paused', !wantsPlaying);
   }
 
   function paintTrack() {
     var cover = byId('phone-cover');
+    var title = byId('phone-title');
+    var text = current ? current.title : '';
     view.classList.toggle('is-idle', !current);
-    byId('phone-title').textContent = current ? current.title : 'Pon música en el móvil';
+    title.textContent = text;
+    title.classList.toggle('is-very-long', text.length > 48);
+    title.classList.toggle('is-long', text.length > 22 && text.length <= 48);
     byId('phone-artist').textContent = current ? current.artist : '';
     byId('phone-album').textContent = current ? current.album : '';
     cover.hidden = !(current && current.artwork);
     if (!cover.hidden) cover.src = current.artwork;
     else cover.removeAttribute('src');
+    byId('phone-scene').style.setProperty('--now-playing-backdrop', cover.hidden ? 'none' :
+      'url("' + String(current.artwork).replace(/["\\\n\r]/g, '\\$&') + '")');
+    paintPlaying();
     paintProgress();
     paintLyrics(true);
   }
 
   function clearLyrics() {
+    root.clearTimeout(lyricsTimer);
+    lyricsTimer = null;
+    lyricsMissing = false;
     lyrics = [];
     plain = '';
+  }
+
+  // El móvil vuelve a enviar la letra cuando la encuentra: si tarda, es que no hay.
+  function waitForLyrics() {
+    root.clearTimeout(lyricsTimer);
+    if (lyrics.length || plain) return;
+    lyricsTimer = root.setTimeout(function () {
+      lyricsMissing = true;
+      paintLyrics(true);
+    }, 8000);
   }
 
   function start(item, autoplay, startMs) {
@@ -152,6 +195,7 @@
 
   function resume() {
     wantsPlaying = true;
+    paintPlaying();
     var started = audio.play();
     // Un fallo real llega además como evento «error».
     if (started && started.catch) started.catch(function () {});
@@ -160,6 +204,7 @@
   function pause() {
     wantsPlaying = false;
     audio.pause();
+    paintPlaying();
     reportState();
   }
 
@@ -220,6 +265,8 @@
     } else if (event === 'letra') {
       lyrics = data.lines || [];
       plain = data.plain || '';
+      lyricsMissing = false;
+      waitForLyrics();
       paintLyrics(true);
     } else if (event === 'adios') {
       owner = null;

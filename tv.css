@@ -206,19 +206,63 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 /* «Conectar móvil»: solo la canción que envía el teléfono. */
 .phone-open { margin-top: .75rem; }
 .phone-open-nav { display: flex; align-items: center; gap: .6rem; }
-.phone-mode { position: fixed; z-index: 500; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; padding: 36px 64px; background: #0f1210; color: #f5f5f0; }
+.phone-mode {
+  position: fixed; z-index: 500; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column;
+  overflow: hidden; padding: 24px 40px; color: #f5f5f0;
+  background: radial-gradient(ellipse at 50% 38%, rgba(var(--tone), .22), transparent 58%), #0f1210;
+}
 .phone-mode[hidden] { display: none; }
-.phone-header { display: flex; align-items: center; justify-content: space-between; color: rgba(245, 245, 240, .6); }
-.phone-body { display: flex; flex: 1; min-height: 0; align-items: center; }
-.phone-art { flex: 0 0 38%; margin-right: 56px; }
-.phone-art img { display: block; width: 100%; max-height: 52vh; object-fit: contain; border-radius: 14px; }
-.phone-info { flex: 1; min-width: 0; }
-.phone-info h2 { margin: 0 0 .3rem; font-size: 2.3rem; line-height: 1.15; }
-.phone-info > p { margin: 0; color: rgba(245, 245, 240, .65); font-size: 1.2rem; }
-.phone-lyrics { margin-top: 1.4rem; }
-.phone-line { margin: .35rem 0; color: rgba(245, 245, 240, .4); font-size: 1.35rem; }
-.phone-line.is-current { color: #fff; font-weight: 700; }
-.phone-progress { display: flex; align-items: center; font-variant-numeric: tabular-nums; }
-.phone-progress-bar { flex: 1; height: 6px; margin: 0 18px; overflow: hidden; border-radius: 3px; background: rgba(245, 245, 240, .18); }
+.phone-header { display: flex; flex: 0 0 auto; align-items: center; }
+.phone-header button { margin-left: auto; }
+.phone-brand { margin: 0; font-size: 1rem; font-weight: 900; letter-spacing: .28em; }
+.phone-chip {
+  margin: 0; padding: .45rem 1rem; border-radius: 999px; background: rgba(var(--tone), .18);
+  color: #fff; font-weight: 700;
+}
+.phone-mode.is-idle .phone-chip, .phone-mode:not(.is-idle) .phone-brand { display: none; }
+
+/* Espera: ondas que salen del logo, pasos y un ecualizador. */
+.phone-wait { display: none; flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.phone-mode.is-idle .phone-wait { display: flex; }
+.phone-radar { position: relative; width: 150px; height: 150px; margin-bottom: 52px; }
+.phone-radar img { position: relative; display: block; width: 150px; height: 150px; border-radius: 34px; }
+.phone-radar span {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 2px solid rgb(var(--tone));
+  border-radius: 50%; opacity: 0; animation: phone-wave 3s ease-out infinite;
+}
+.phone-radar span:nth-child(2) { animation-delay: 1s; }
+.phone-radar span:nth-child(3) { animation-delay: 2s; }
+@keyframes phone-wave { from { transform: scale(.9); opacity: .75; } to { transform: scale(2.3); opacity: 0; } }
+.phone-wait h2 { position: relative; margin: 0 0 .5rem; font-size: 2.7rem; font-weight: 900; letter-spacing: -.035em; }
+.phone-wait > p { margin: 0; color: rgba(245, 245, 240, .72); font-size: 1.25rem; }
+.phone-steps { display: flex; margin: 30px 0 0; padding: 0; list-style: none; }
+.phone-steps li {
+  display: flex; align-items: center; margin: 0 8px; padding: .7rem 1.2rem .7rem .7rem;
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 999px; background: rgba(255, 255, 255, .05);
+}
+.phone-steps b {
+  display: flex; width: 30px; height: 30px; align-items: center; justify-content: center; margin-right: .7rem;
+  border-radius: 50%; background: rgb(var(--tone)); color: #111;
+}
+.phone-equalizer { display: flex; height: 40px; align-items: flex-end; margin-top: 34px; }
+.phone-equalizer i {
+  width: 7px; height: 40px; margin: 0 4px; border-radius: 4px; background: rgb(var(--tone)); opacity: .55;
+  transform-origin: bottom; animation: phone-bar 1.1s ease-in-out infinite alternate;
+}
+.phone-equalizer i:nth-child(3n+1) { animation-duration: .8s; animation-delay: -.3s; }
+.phone-equalizer i:nth-child(3n+2) { animation-duration: 1.4s; animation-delay: -.9s; }
+@keyframes phone-bar { from { transform: scaleY(.15); } to { transform: scaleY(1); } }
+
+/* Sonando: la escena de «Canción actual», a pantalla completa. */
+.phone-mode .now-playing-scene { flex: 1; height: auto; min-height: 0; margin: 14px 0; padding: 28px 36px; }
+.phone-mode.is-idle .now-playing-scene { display: none; }
+.phone-mode .now-playing-lyrics { overflow: hidden; }
+.phone-mode .now-playing-lyrics[hidden], .phone-mode .now-playing-lyrics-message[hidden] { display: none; }
+
+.phone-progress { display: flex; flex: 0 0 auto; align-items: center; font-variant-numeric: tabular-nums; }
+.phone-mode.is-idle .phone-progress { display: none; }
+.phone-progress-bar { flex: 1; height: 8px; margin: 0 18px; overflow: hidden; border-radius: 4px; background: rgba(245, 245, 240, .18); }
 .phone-progress-bar div { width: 0; height: 100%; background: rgb(var(--tone)); }
-.phone-mode.is-idle .phone-art, .phone-mode.is-idle .phone-progress { visibility: hidden; }
+/* Sonando: dos barras; en pausa: un triángulo. */
+.phone-playing { box-sizing: border-box; width: 18px; height: 18px; margin-right: 20px; border-right: 6px solid #fff; border-left: 6px solid #fff; }
+.phone-playing.is-paused { width: 0; height: 0; border-top: 10px solid transparent; border-right: 0; border-bottom: 10px solid transparent; border-left: 18px solid #fff; }

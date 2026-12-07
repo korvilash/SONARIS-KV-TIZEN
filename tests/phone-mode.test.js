@@ -7,7 +7,7 @@ const vm = require('node:vm');
 function element() {
   const listeners = {};
   return {
-    hidden: false, textContent: '', style: {}, children: [], classList: { toggle() {} },
+    hidden: false, textContent: '', style: { setProperty() {} }, children: [], classList: { toggle() {} },
     addEventListener(name, listener) { (listeners[name] || (listeners[name] = [])).push(listener); },
     fire(name) { (listeners[name] || []).forEach((listener) => listener()); },
     appendChild(child) { this.children.push(child); },
@@ -110,4 +110,16 @@ test('remote media keys go to the phone and Back leaves, forgetting the address'
   assert.equal(tv.mode.isOpen(), false);
   assert.equal(tv.last().event, 'adios');
   assert.equal(tv.audio.src, undefined);
+});
+
+test('shows the lyrics like Now Playing and says so when there are none', () => {
+  const tv = setup();
+  tv.send('hola', {});
+  tv.send('cargar', track(1));
+  assert.equal(tv.byId('phone-lyrics-status').textContent, 'BUSCANDO…');
+  tv.audio.currentTime = 12;
+  tv.send('letra', { lines: [{ time: 1, text: 'uno' }, { time: 10, text: 'dos' }], plain: '' });
+  assert.equal(tv.byId('phone-lyrics-status').textContent, 'SINCRONIZADAS');
+  const rows = tv.byId('phone-lyrics').children.slice(-2);
+  assert.deepEqual(rows.map((row) => row.className.includes('is-current')), [false, true]);
 });
