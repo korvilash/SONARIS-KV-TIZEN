@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111111">
   <title>Sonaris-KV</title>
   <link rel="stylesheet" href="styles.css?v=97">
-  <link rel="stylesheet" href="tv.css?v=6">
+  <link rel="stylesheet" href="tv.css?v=7">
 </head>
 <body>
   <main id="app-shell" class="app is-connect-screen">
@@ -73,6 +73,7 @@
           <img class="submit-icon" src="assets/icons/arrow-right.svg?v=3" alt="" aria-hidden="true">
         </button>
         <p id="connect-error" class="error-message" aria-live="polite"></p>
+        <button class="social-action phone-open" type="button" data-phone-open>Conectar móvil</button>
       </form>
       <section id="social-profile-setup" class="social-profile-setup" aria-labelledby="social-profile-title" hidden>
         <p class="ritmo-eyebrow">PERFIL SONARIS-KV</p>
@@ -118,6 +119,10 @@
         <button class="tab" data-section="now-playing">
           <img class="tab-icon" src="assets/icons/now-playing.svg?v=3" alt="" aria-hidden="true">
           Canción actual
+        </button>
+        <button class="phone-open phone-open-nav" type="button" data-phone-open>
+          <img class="tab-icon" src="assets/icons/listen.svg?v=3" alt="" aria-hidden="true">
+          Conectar móvil
         </button>
       </nav>
       <div class="library-content">
@@ -259,6 +264,27 @@
       <p id="playlist-delete-error" role="status"></p>
     </div>
   </section>
+  <section id="phone-mode" class="phone-mode is-idle" aria-label="Conectar móvil" hidden>
+    <header class="phone-header">
+      <p id="phone-status" role="status"></p>
+      <button id="phone-exit" type="button">Salir</button>
+    </header>
+    <div class="phone-body">
+      <div class="phone-art"><img id="phone-cover" alt="" hidden></div>
+      <div class="phone-info">
+        <h2 id="phone-title"></h2>
+        <p id="phone-artist"></p>
+        <p id="phone-album"></p>
+        <div id="phone-lyrics" class="phone-lyrics"></div>
+      </div>
+    </div>
+    <div class="phone-progress">
+      <span id="phone-elapsed">0:00</span>
+      <div class="phone-progress-bar"><div id="phone-progress-fill"></div></div>
+      <span id="phone-duration">0:00</span>
+    </div>
+    <audio id="phone-audio" preload="auto"></audio>
+  </section>
   <script src="$WEBAPIS/webapis/webapis.js"></script>
   <script src="js/login-storage.js?v=1"></script>
   <script src="js/subsonic-api.js?v=10"></script>
@@ -276,6 +302,7 @@
   <script src="js/search-view.js?v=1"></script>
   <script src="js/app.js?v=86"></script>
   <script src="js/tabs-reveal.js?v=1"></script>
+  <script src="js/phone-mode.js?v=1"></script>
   <script src="js/tv-nav.js?v=6"></script>
 </body>
 </html>
