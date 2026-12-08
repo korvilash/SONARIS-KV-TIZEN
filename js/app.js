@@ -422,7 +422,11 @@
       renderRitmo(ritmoSnapshot);
     }
   }
+  function finishRestoring() {
+    document.documentElement.classList.remove('is-restoring');
+  }
   function enterConnectedLibrary(storageError) {
+    finishRestoring();
     socialProfileSetup.hidden = true;
     connectForm.hidden = false;
     connectView.hidden = true;
@@ -3519,9 +3523,16 @@
               serverUrl: serverUrl,
               username: username
             };
+            storageError = SonarisLoginStorage.savePassword({
+              serverUrl: serverUrl,
+              username: username,
+              password: password
+            });
           }
         }
         setStatus('Preparando tu biblioteca…');
+        // El inicio automático entra directo, sin la intro de imágenes.
+        if (restoringSession) return null;
         return getWelcomeGalleryItems(connectedApi).then(function (candidates) {
           var allCandidates = candidates.concat(localWelcomeGalleryItems);
           var seen = {};
@@ -3546,6 +3557,7 @@
           if (socialSnapshot.suggestedNickname) {
             socialProfileError.textContent = 'Tu nick anterior ya está en uso. Elige otro.';
           }
+          finishRestoring();
           connectForm.hidden = true;
           connectGallery.hidden = true;
           connectView.classList.remove('has-connect-gallery');
@@ -3557,6 +3569,7 @@
         enterConnectedLibrary(storageError);
       });
     }).catch(function (connectionError) {
+      finishRestoring();
       stopWelcomeGallery(true);
       if (social) {
         social.close().catch(function (error) {
@@ -3786,7 +3799,10 @@
     passwordToggle.setAttribute('aria-pressed', 'false');
     passwordToggle.setAttribute('aria-label', 'Mostrar contraseña');
     passwordToggle.querySelector('.connect-password-eye').src = 'assets/icons/eye.svg?v=3';
-    if (sessionCredentials) applyLoginCredentials(sessionCredentials);
+    if (sessionCredentials) {
+      applyLoginCredentials(sessionCredentials);
+      passwordInput.value = SonarisLoginStorage.readPassword(sessionCredentials);
+    }
     libraryView.hidden = true;
     connectView.hidden = false;
     appShell.classList.add('is-connect-screen');
@@ -3808,9 +3824,19 @@
   if (rememberedLogin.credentials) {
     applyLoginCredentials(rememberedLogin.credentials);
     setRememberSessionEnabled(true);
-    connectError.textContent = 'Se recordó el servidor y el usuario. Introduce la contraseña para conectar.';
-    passwordInput.focus();
+    passwordInput.value = SonarisLoginStorage.readPassword(rememberedLogin.credentials);
+    if (passwordInput.value) {
+      isRestoringSession = true;
+      connectForm.requestSubmit();
+      // Si el formulario no llegó a enviarse, no hay nada que esperar.
+      if (!api) finishRestoring();
+    } else {
+      finishRestoring();
+      connectError.textContent = 'Se recordó el servidor y el usuario. Introduce la contraseña para conectar.';
+      passwordInput.focus();
+    }
   } else {
+    finishRestoring();
     serverInput.focus();
   }
 

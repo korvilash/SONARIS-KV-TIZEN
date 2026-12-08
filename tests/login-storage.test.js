@@ -17,7 +17,7 @@ function installStorage(implementation) {
   };
 }
 
-test('remembered Navidrome identity is restored without persisting its password', () => {
+test('remembered Navidrome identity is restored and save() alone never stores the password', () => {
   const values = {};
   const restore = installStorage({
     getItem: (key) => values[key] || null,
@@ -91,6 +91,29 @@ test('storage failures are returned to the caller', () => {
     assert.equal(LoginStorage.read().error, failure);
     assert.equal(LoginStorage.save(credentials), failure);
     assert.equal(LoginStorage.clear(), failure);
+  } finally {
+    restore();
+  }
+});
+
+test('the saved password only comes back for its own server and user', () => {
+  const values = {};
+  const restore = installStorage({
+    getItem: (key) => values[key] || null,
+    setItem: (key, value) => { values[key] = value; },
+    removeItem: (key) => { delete values[key]; }
+  });
+  try {
+    assert.equal(LoginStorage.readPassword(credentials), '');
+    assert.equal(LoginStorage.save(credentials), null);
+    assert.equal(LoginStorage.savePassword(credentials), null);
+    assert.equal(LoginStorage.readPassword(LoginStorage.read().credentials), 'secret');
+    assert.equal(LoginStorage.readPassword({ serverUrl: 'https://other.example.test', username: 'listener' }), '');
+    assert.equal(LoginStorage.readPassword({ serverUrl: credentials.serverUrl, username: 'otra' }), '');
+    values['sonaris-kv.remembered-password.v1'] = '{roto';
+    assert.equal(LoginStorage.readPassword(credentials), '');
+    assert.equal(LoginStorage.clear(), null);
+    assert.deepEqual(values, {});
   } finally {
     restore();
   }

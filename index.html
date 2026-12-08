@@ -7,8 +7,13 @@
   <title>Sonaris-KV</title>
   <link rel="stylesheet" href="styles.css?v=97">
   <link rel="stylesheet" href="tv.css?v=8">
+  <script src="js/boot.js?v=1"></script>
 </head>
 <body>
+  <div class="boot-splash" role="status">
+    <img src="assets/sonaris-logo.png" alt="">
+    <p>Cargando…</p>
+  </div>
   <main id="app-shell" class="app is-connect-screen">
     <header class="topbar">
       <div class="brand" aria-label="Sonaris-KV">SONARIS-KV</div>
@@ -65,8 +70,8 @@
         <button id="remember-session" class="remember-session" type="button" aria-pressed="false">
           <span class="remember-session-switch" aria-hidden="true"><span></span></span>
           <span class="remember-session-copy">
-            <span>Recordar servidor y usuario</span>
-            <small>La contraseña no se guarda; tendrás que volver a introducirla</small>
+            <span>Guardar credenciales</span>
+            <small>Guarda servidor, usuario y contraseña en esta TV y entra sola</small>
           </span>
         </button>
         <button class="primary-button" type="submit">Conectar

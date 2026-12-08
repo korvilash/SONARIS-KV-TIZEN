@@ -2,6 +2,7 @@
   'use strict';
 
   var STORAGE_KEY = 'sonaris-kv.remembered-login.v2';
+  var PASSWORD_KEY = 'sonaris-kv.remembered-password.v1';
   var LEGACY_STORAGE_KEY = 'sonaris-kv.remembered-login.v1';
 
   function normalizeServerUrl(value) {
@@ -27,6 +28,7 @@
 
   function clear() {
     try {
+      root.localStorage.removeItem(PASSWORD_KEY);
       root.localStorage.removeItem(STORAGE_KEY);
       root.localStorage.removeItem(LEGACY_STORAGE_KEY);
       return null;
@@ -103,7 +105,40 @@
     }
   }
 
-  root.SonarisLoginStorage = { read: read, save: save, clear: clear };
+  // La TV no ofrece un almacén cifrado: la contraseña queda en el almacenamiento
+  // privado de la app, y solo si el usuario activa «Guardar credenciales».
+  // Va con su servidor y usuario para no enviarla nunca a otros.
+  function savePassword(credentials) {
+    try {
+      root.localStorage.setItem(PASSWORD_KEY, JSON.stringify({
+        serverUrl: normalizeServerUrl(credentials.serverUrl),
+        username: credentials.username,
+        password: credentials.password
+      }));
+      return null;
+    } catch (error) {
+      return error;
+    }
+  }
+
+  function readPassword(identity) {
+    try {
+      var saved = JSON.parse(root.localStorage.getItem(PASSWORD_KEY));
+      return saved && saved.serverUrl === normalizeServerUrl(identity.serverUrl) &&
+        saved.username === identity.username && typeof saved.password === 'string' ?
+        saved.password : '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  root.SonarisLoginStorage = {
+    read: read,
+    save: save,
+    clear: clear,
+    savePassword: savePassword,
+    readPassword: readPassword
+  };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = root.SonarisLoginStorage;
   }

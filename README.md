@@ -91,7 +91,8 @@ Pulsa **Conectar móvil** (en el inicio de sesión o en el menú; no hace falta 
 - Las filas no tienen flechas de desplazamiento: se recorren con el foco.
 - La aplicación pausa la música al salir a otra app y la retoma al volver.
 
-La contraseña de Navidrome sigue sin guardarse: hay que escribirla en cada arranque.
+Con «Guardar credenciales», la TV recuerda servidor, usuario y contraseña y entra sola, mostrando el logo
+mientras carga. La contraseña queda sin cifrar en el almacenamiento privado de la app; desactivar la opción la borra.
 
 ## Sonaris Listen y CORS
 
