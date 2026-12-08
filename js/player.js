@@ -437,6 +437,91 @@
     return true;
   }
 
+  // Mientras Navidrome convierte una canción no admite saltos: manda siempre desde el
+  // principio, y saltar la reiniciaba. Se retienen hasta que termina y entonces se
+  // vuelve a pedir, ya completa, por el mismo punto.
+  var SETTLE_POLL_MS = 1000;
+  var SETTLE_TRIES = 90;
+  var seekReady = true;
+  var heldSeek = null;
+  var resumeAt = null;
+  var settleTimer = null;
+
+  function stopSettling() {
+    if (settleTimer !== null) root.clearTimeout(settleTimer);
+    settleTimer = null;
+    seekReady = true;
+    heldSeek = null;
+    resumeAt = null;
+  }
+
+  function transcodeAddress() {
+    return currentApi.streamUrl(currentTrack.id, TRANSCODES[streamMode]);
+  }
+
+  // Solo con la conversión terminada responde a un rango (206).
+  function acceptsRanges(url) {
+    var controller = root.AbortController ? new root.AbortController() : null;
+    return root.fetch(url, { headers: { Range: 'bytes=0-1' }, signal: controller ? controller.signal : undefined })
+      .then(function (response) {
+        var ready = response.status === 206;
+        // Solo interesa el estado: sin cortar aquí se descargaría la canción entera.
+        if (controller) controller.abort();
+        return ready;
+      });
+  }
+
+  function allowSeeking() {
+    seekReady = true;
+    if (heldSeek === null) return;
+    var target = heldSeek;
+    heldSeek = null;
+    audio.currentTime = target;
+  }
+
+  function reloadConverted(token) {
+    var playing = !audio.paused;
+    resumeAt = heldSeek !== null ? heldSeek : audio.currentTime;
+    heldSeek = null;
+    seekReady = true;
+    audio.src = transcodeAddress();
+    if (!playing) return;
+    audio.play().catch(function (error) {
+      if (token === loadToken) showPlaybackError(error);
+    });
+  }
+
+  function watchConversion(token, tries, failures) {
+    function again(failed) {
+      // Si no se puede averiguar, o no termina nunca, se salta como siempre.
+      if (tries >= SETTLE_TRIES || failed >= 3) return allowSeeking();
+      settleTimer = root.setTimeout(function () {
+        settleTimer = null;
+        watchConversion(token, tries + 1, failed);
+      }, SETTLE_POLL_MS);
+    }
+    acceptsRanges(transcodeAddress()).then(function (ready) {
+      if (token !== loadToken) return;
+      if (!ready) return again(0);
+      // Si ya estaba convertida al empezar, lo que suena admite saltos.
+      if (!tries || audio.ended) return allowSeeking();
+      reloadConverted(token);
+    }).catch(function () {
+      if (token === loadToken) again(failures + 1);
+    });
+  }
+
+  function jumpTo(target) {
+    if (resumeAt !== null) resumeAt = target;
+    else if (!seekReady) heldSeek = target;
+    else {
+      audio.currentTime = target;
+      return;
+    }
+    // La barra y la letra marcan ya el punto pedido.
+    updateProgress(target, getDuration());
+  }
+
   function loadAudio(mode) {
     loaded = true;
     streamMode = mode === true ? 'mp3' : (mode || '');
@@ -444,8 +529,13 @@
     // play() anterior: su rechazo no es un fallo real y no debe mostrarse.
     loadToken += 1;
     clearWatchdog();
+    stopSettling();
     var token = loadToken;
     audio.src = currentApi.streamUrl(currentTrack.id, streamMode ? TRANSCODES[streamMode] : undefined);
+    if (streamMode && root.fetch) {
+      seekReady = false;
+      watchConversion(token, 0, 0);
+    }
     // Si el audio no llega a sonar (la TV a veces se queda esperando), se prueba el siguiente formato.
     loadWatchdog = root.setTimeout(function () {
       loadWatchdog = null;
@@ -457,7 +547,7 @@
       clearWatchdog();
       if (synchronizedPlayback) {
         if (synchronizedPlayback.positionSeconds > 0) {
-          audio.currentTime = synchronizedPlayback.positionSeconds;
+          jumpTo(synchronizedPlayback.positionSeconds);
         }
         if (!synchronizedPlayback.isPlaying) audio.pause();
       }
@@ -781,16 +871,16 @@
     trackHadSeek = true;
     var fraction = Math.max(0, Math.min(1000, Number(value) || 0)) / 1000;
     // Un stream transcodificado puede no tener duración finita.
-    if (isFinite(audio.duration)) audio.currentTime = audio.duration * fraction;
+    var duration = resumeAt !== null ? getDuration() : audio.duration;
+    if (isFinite(duration)) jumpTo(duration * fraction);
   }
 
   function seekToPosition(targetSeconds) {
     if (playbackLocked || !currentTrack) return;
     trackHadSeek = true;
     targetSeconds = Math.max(0, Number(targetSeconds) || 0);
-    if (loaded && isFinite(audio.duration)) {
-      audio.currentTime = Math.min(targetSeconds, Math.max(0, audio.duration - 1));
-    }
+    var duration = resumeAt !== null ? getDuration() : audio.duration;
+    if (loaded && isFinite(duration)) jumpTo(Math.min(targetSeconds, Math.max(0, duration - 1)));
   }
 
   function setPlaybackLocked(locked) {
@@ -845,8 +935,8 @@
     }
     if (Math.abs(positionSeconds - targetPositionSeconds) > 2) {
       trackHadSeek = true;
-      if (audio.duration) {
-        audio.currentTime = Math.min(targetPositionSeconds, Math.max(0, audio.duration - 1));
+      if (audio.duration || resumeAt !== null) {
+        jumpTo(Math.min(targetPositionSeconds, Math.max(0, getDuration() - 1)));
       }
     }
     setPlayingState(Boolean(shouldPlay));
@@ -856,6 +946,7 @@
     playbackGeneration += 1;
     loadToken += 1;
     clearWatchdog();
+    stopSettling();
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
@@ -884,7 +975,13 @@
   }
 
   audio.addEventListener('timeupdate', function () {
-    if (loaded) updateProgress(audio.currentTime, audio.duration);
+    // Con un salto pendiente o recargando, la posición del audio aún no es la buena.
+    if (loaded && heldSeek === null && resumeAt === null) updateProgress(audio.currentTime, audio.duration);
+  });
+  audio.addEventListener('loadedmetadata', function () {
+    if (resumeAt === null) return;
+    audio.currentTime = resumeAt;
+    resumeAt = null;
   });
   audio.addEventListener('ended', function () {
     maybeScrobble(audio.currentTime, audio.duration, true);

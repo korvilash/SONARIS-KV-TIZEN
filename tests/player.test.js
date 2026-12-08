@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const Lyrics = require('../js/lyrics.js');
 
-function createPlayer(lyricsService, localStorage) {
+function createPlayer(lyricsService, localStorage, probe) {
   const elements = {};
   const documentListeners = {};
   const streamRequests = [];
@@ -49,7 +49,8 @@ function createPlayer(lyricsService, localStorage) {
     state() { return state; },
     at(seconds) { position = seconds; events.timeupdate(); },
     end() { position = audio.duration; events.ended(); },
-    fail(code) { audio.error = { code }; events.error(); }
+    fail(code) { audio.error = { code }; events.error(); },
+    metadata() { events.loadedmetadata(); }
   };
   const document = {
     addEventListener(name, callback) { documentListeners[name] = callback; },
@@ -112,6 +113,8 @@ function createPlayer(lyricsService, localStorage) {
     clearTimeout(id) { timers.delete(id); },
     Promise
   };
+  // Solo las pruebas de conversión dan fetch: sin él no se vigila nada.
+  if (probe) context.fetch = (url, options) => new Promise((resolve) => resolve({ status: probe(url, options) }));
   vm.runInNewContext(fs.readFileSync(require.resolve('../js/player.js'), 'utf8'), context);
   const api = {
     streamUrl(id, options) {
@@ -675,4 +678,84 @@ test('seeking a stream without a finite duration does nothing instead of throwin
     seek.dispatch('change');
   });
   assert.equal(fixture.seekCalls.filter((value) => !Number.isFinite(value)).length, 0);
+});
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+const flac = { id: 'song-1', title: 'Test song', suffix: 'flac', duration: 300 };
+const sources = (fixture) => fixture.streamRequests.filter((entry) => typeof entry === 'string');
+
+test('a jump during a conversion waits and then reloads the finished stream there', async () => {
+  let status = 200;
+  const fixture = createPlayer(undefined, undefined, () => status);
+  fixture.playTrack(flac);
+  await settle();
+  fixture.tick(2);
+  fixture.player.seekToPosition(120);
+  assert.deepEqual(fixture.seekCalls, [], 'saltar ahora reiniciaría la canción');
+  assert.equal(fixture.player.getPlaybackState().positionSeconds, 120);
+  fixture.tick(3);
+  assert.equal(fixture.player.getPlaybackState().positionSeconds, 120);
+
+  status = 206;
+  fixture.advanceTimers(1000);
+  await settle();
+  assert.equal(sources(fixture).length, 2);
+  assert.deepEqual(fixture.seekCalls, []);
+  fixture.media.metadata();
+  assert.deepEqual(fixture.seekCalls, [120]);
+  assert.equal(fixture.media.state(), 'PLAYING');
+});
+
+test('an untouched song continues at the same point once the conversion ends', async () => {
+  let status = 200;
+  const fixture = createPlayer(undefined, undefined, () => status);
+  fixture.playTrack(flac);
+  await settle();
+  fixture.tick(3);
+  status = 206;
+  fixture.advanceTimers(1000);
+  await settle();
+  fixture.media.metadata();
+  assert.deepEqual(fixture.seekCalls, [3]);
+});
+
+test('an already converted song is not reloaded and seeks at once', async () => {
+  const fixture = createPlayer(undefined, undefined, () => 206);
+  fixture.playTrack(flac);
+  await settle();
+  fixture.player.seekToPosition(90);
+  assert.deepEqual(fixture.seekCalls, [90]);
+  assert.equal(sources(fixture).length, 1);
+});
+
+test('a paused song stays paused after the reload, and another song cancels the wait', async () => {
+  let status = 200;
+  const fixture = createPlayer(undefined, undefined, () => status);
+  fixture.playTrack(flac);
+  await settle();
+  fixture.tick(4);
+  fixture.player.toggle();
+  status = 206;
+  fixture.advanceTimers(1000);
+  await settle();
+  assert.equal(fixture.media.state(), 'PAUSED');
+
+  status = 200;
+  fixture.playTrack({ ...flac, id: 'song-2' });
+  await settle();
+  fixture.player.seekToPosition(50);
+  fixture.playTrack({ id: 'song-3', title: 'Mp3', suffix: 'mp3', duration: 300 });
+  fixture.player.seekToPosition(20);
+  assert.deepEqual(fixture.seekCalls, [20]);
+});
+
+test('if the server never accepts ranges the jump is not held forever', async () => {
+  const fixture = createPlayer(undefined, undefined, () => { throw new Error('sin red'); });
+  fixture.playTrack(flac);
+  fixture.player.seekToPosition(60);
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await settle();
+    fixture.advanceTimers(1000);
+  }
+  assert.deepEqual(fixture.seekCalls, [60]);
 });
