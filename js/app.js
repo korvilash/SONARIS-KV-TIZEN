@@ -850,6 +850,35 @@
     showToast('Sonará a continuación: ' + (track.title || 'canción'));
   }
 
+  // Barras de ecualizador: la canción que suena se reconoce de un vistazo (animadas al reproducir,
+  // quietas en pausa).
+  function equalizer() {
+    var bars = document.createElement('span');
+    bars.className = 'playing-eq';
+    bars.setAttribute('aria-hidden', 'true');
+    for (var index = 0; index < 3; index += 1) bars.appendChild(document.createElement('i'));
+    return bars;
+  }
+
+  function markRow(row, isCurrent, isPlaying) {
+    row.classList.toggle('is-playing', isCurrent);
+    row.classList.toggle('is-paused', isCurrent && !isPlaying);
+    if (isCurrent) row.setAttribute('aria-current', 'true');
+    else row.removeAttribute('aria-current');
+    var indicator = row.querySelector('.playing-indicator');
+    if (indicator) indicator.hidden = !isCurrent;
+  }
+
+  // Marca la canción que suena en todas las listas abiertas (álbum, playlist, búsqueda…).
+  function markPlayingRows(isPlaying) {
+    var current = SonarisKVPlayer.getCurrentTrack();
+    var id = current && current.id !== undefined && current.id !== null ? String(current.id) : '';
+    if (typeof isPlaying !== 'boolean') isPlaying = Boolean(SonarisKVPlayer.getPlaybackState().isPlaying);
+    Array.prototype.forEach.call(document.querySelectorAll('.track-row'), function (row) {
+      markRow(row, Boolean(id) && row.getAttribute('data-track-id') === id, isPlaying);
+    });
+  }
+
   function trackRow(track, fallbackArtist, contextTracks, index, playlist, target, fallbackArtistId, playAction) {
     var row = document.createElement('div');
     row.className = 'track-row' + (contextTracks ? ' playlist-track-row' : '');
@@ -857,9 +886,10 @@
     var currentTrack = SonarisKVPlayer.getCurrentTrack();
     var indicator = document.createElement('span');
     indicator.className = 'playing-indicator';
-    indicator.appendChild(createIcon('playing'));
-    indicator.hidden = !currentTrack || currentTrack.id !== track.id;
+    indicator.appendChild(equalizer());
     row.appendChild(indicator);
+    markRow(row, Boolean(currentTrack) && String(currentTrack.id) === String(track.id),
+      Boolean(SonarisKVPlayer.getPlaybackState().isPlaying));
     var position = document.createElement('span');
     position.className = 'track-number';
     position.textContent = String(index === undefined ? '' : index + 1);
@@ -3157,13 +3187,7 @@
       queueItems.appendChild(row);
     });
     restoreQueueFocus(queueItems);
-    var playing = tracks[currentIndex];
-    Array.prototype.forEach.call(document.querySelectorAll('.track-row'), function (row) {
-      var isCurrent = Boolean(playing && row.getAttribute('data-track-id') === String(playing.id));
-      row.classList.toggle('is-playing', isCurrent);
-      var indicator = row.querySelector('.playing-indicator');
-      if (indicator) indicator.hidden = !isCurrent;
-    });
+    markPlayingRows();
     if (!tracks.length) {
       var empty = document.createElement('p');
       empty.className = 'card-subtitle';
@@ -3721,7 +3745,9 @@
     pickerTrack = null;
   });
   SonarisKVPlayer.setQueueListener(renderQueue);
+  SonarisKVPlayer.setPlayStateListener(markPlayingRows);
   SonarisKVPlayer.setPlaybackListener(function (track) {
+    markPlayingRows();
     if (social) {
       social.publishPresence().catch(function (error) {
         if (window.console && typeof window.console.warn === 'function') {

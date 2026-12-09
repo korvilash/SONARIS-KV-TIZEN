@@ -266,3 +266,7 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 /* Sonando: dos barras; en pausa: un triángulo. */
 .phone-playing { box-sizing: border-box; width: 18px; height: 18px; margin-right: 20px; border-right: 6px solid #fff; border-left: 6px solid #fff; }
 .phone-playing.is-paused { width: 0; height: 0; border-top: 10px solid transparent; border-right: 0; border-bottom: 10px solid transparent; border-left: 18px solid #fff; }
+
+/* En la tele se ve desde lejos: barras más grandes. */
+.playing-eq { width: 28px; height: 28px; gap: 4px; }
+.playing-eq i { width: 6px; }
