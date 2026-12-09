@@ -939,6 +939,8 @@
   var SYNC_SMOOTH = 0.5;
   var SYNC_ADOPT = 0.6;
   var lastRateChangeAt = 0;
+  // Cambiar la velocidad se oye como cortes en algunos equipos: solo se corrige con saltos.
+  var SYNC_USE_RATE = false;
   var SYNC_HARD = 2.5;
   var SYNC_HARD_COOLDOWN_MS = 8000;
   var SYNC_PAUSED_TOLERANCE = 0.3;
@@ -985,6 +987,10 @@
         trackHadSeek = true;
         jumpTo(clampToTrack(hostPosition()));
       }
+      return;
+    }
+    if (!SYNC_USE_RATE) {
+      setSyncRate(1);
       return;
     }
     var rate = audio.playbackRate || 1;
