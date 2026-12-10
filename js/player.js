@@ -56,6 +56,9 @@
   var nextScrobbleAttempt = 0;
   var trackStartedAt = 0;
   var playbackGeneration = 0;
+  // Lo que quiere el usuario (sonar o pausa) y si la carga actual ya llegó a sonar.
+  var wantsPlay = true;
+  var started = false;
   var listenedSeconds = 0;
   var lastObservedPosition = null;
   var pausedPosition = null;
@@ -184,9 +187,14 @@
     return Math.floor(seconds / 60) + ':' + ('0' + (seconds % 60)).slice(-2);
   }
 
+  // Un stream sin tamaño conocido anuncia duración infinita: vale la de la biblioteca.
+  function knownDuration(duration) {
+    return duration > 0 && isFinite(duration) ? duration : getDuration();
+  }
+
   function updateProgress(position, duration) {
     position = Math.max(0, Number(position) || 0);
-    duration = Math.max(0, Number(duration) || 0);
+    duration = knownDuration(duration);
     positionSeconds = position;
     accumulatePlayedSeconds(position);
     if (!activeSeekBar) {
@@ -281,7 +289,7 @@
 
   function maybeScrobble(position, duration, completed) {
     if (!currentTrack) return;
-    duration = duration > 0 ? duration : getDuration();
+    duration = knownDuration(duration);
     if (completed && !trackHadSeek && duration > 0) listenedSeconds = Math.max(listenedSeconds, duration);
     if (duration <= 0 || listenedSeconds < Math.min(duration / 2, 240)) return;
 
@@ -549,7 +557,14 @@
     clearWatchdog();
     stopSettling();
     var token = loadToken;
+    started = false;
     audio.src = currentApi.streamUrl(currentTrack.id, streamMode ? TRANSCODES[streamMode] : undefined);
+    // En pausa no se pide audio ni se vigila el arranque: se cargará al dar a reproducir.
+    if (!wantsPlay) {
+      setPlayButton(false);
+      setMessage('');
+      return;
+    }
     if (streamMode && root.fetch) {
       seekReady = false;
       watchConversion(token, 0, 0);
@@ -562,6 +577,7 @@
     }, STREAM_START_TIMEOUT_MS);
     audio.play().then(function () {
       if (token !== loadToken) return;
+      started = true;
       clearWatchdog();
       if (synchronizedPlayback) {
         applySyncStart();
@@ -621,7 +637,7 @@
     });
   }
 
-  function startTrack(track, compatibilityStream, syncState) {
+  function startTrack(track, compatibilityStream, syncState, paused) {
     // Sin sesión (aún no se ha reproducido nada o ya se desconectó) no hay de dónde pedir el audio.
     if (!track || !currentApi) return;
     playbackGeneration += 1;
@@ -633,6 +649,7 @@
     syncRef = syncState ? { position: syncState.positionSeconds, at: Date.now(), playing: syncState.isPlaying } : null;
     setSyncRate(1);
     nowPlayingSent = false;
+    wantsPlay = !paused;
     trackFinished = false;
     scrobbled = false;
     scrobblePending = false;
@@ -721,7 +738,8 @@
     } else if (repeat === 'all') {
       nextIndex = 0;
     } else {
-      setPlayButton(false);
+      // «Siguiente» en la última: se detiene lo que suena, no solo el botón.
+      pausePlayback();
       setMessage('Reproducción finalizada');
       return;
     }
@@ -805,7 +823,8 @@
         return;
       }
       queueIndex = Math.min(index, queue.length - 1);
-      startTrack(queue[queueIndex]);
+      // Si estaba en pausa, la siguiente queda cargada sin sonar.
+      startTrack(queue[queueIndex], false, null, !wantsPlay || (started && audio.paused));
     }
     notifyQueue();
   }
@@ -875,15 +894,29 @@
       repeat === 'all' ? 'Repetir playlist' : 'Repetición desactivada');
   }
 
+  function pausePlayback() {
+    wantsPlay = false;
+    // Una carga a medias no debe arrancar sola al vencer su plazo.
+    if (!started) clearWatchdog();
+    audio.pause();
+    setPlayButton(false);
+  }
+
+  function resumePlayback() {
+    wantsPlay = true;
+    if (!started) {
+      loadAudio(streamMode);
+      setPlayButton(true);
+      return;
+    }
+    audio.play().then(function () { setPlayButton(true); }).catch(showPlaybackError);
+  }
+
   function toggle() {
     if (playbackLocked) return;
     if (!currentTrack) return;
-    if (audio.paused) {
-      audio.play().then(function () { setPlayButton(true); }).catch(showPlaybackError);
-    } else {
-      audio.pause();
-      setPlayButton(false);
-    }
+    if (audio.paused) resumePlayback();
+    else pausePlayback();
   }
 
   function seek(value) {
@@ -918,8 +951,9 @@
   function setPlayingState(shouldPlay) {
     if (!currentTrack) return;
     if (loaded) {
-      if (shouldPlay && audio.paused) audio.play().catch(showPlaybackError);
-      else if (!shouldPlay && !audio.paused) audio.pause();
+      if (synchronizedPlayback) synchronizedPlayback.isPlaying = Boolean(shouldPlay);
+      if (shouldPlay && audio.paused) resumePlayback();
+      else if (!shouldPlay && (!audio.paused || !started)) pausePlayback();
     }
     setPlayButton(Boolean(shouldPlay));
   }
@@ -1178,6 +1212,7 @@
   transcodeButton.addEventListener('click', function () {
     if (!currentTrack) return;
     fallbackUsed = true;
+    wantsPlay = true;
     setMessage('Solicitando transcodificación MP3…');
     loadAudio(true);
   });

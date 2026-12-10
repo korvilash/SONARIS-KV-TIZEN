@@ -164,9 +164,12 @@
     });
 
     // Sin límite, una petición colgada dejaría parada la cola de Social y de Ritmo.
-    var limit = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ?
-      { signal: AbortSignal.timeout(30000) } : undefined;
-    return this.fetch(this.serverUrl + '/rest/' + method + '.view?' + query.toString(), limit)
+    // AbortSignal.timeout no existe en el Chromium de Tizen 7.0.
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 30000) : null;
+    function done() { if (timer !== null) clearTimeout(timer); }
+    return this.fetch(this.serverUrl + '/rest/' + method + '.view?' + query.toString(),
+      controller ? { signal: controller.signal } : undefined)
       .then(function (response) {
         if (!response.ok) {
           var httpError = new Error('El servidor respondió con HTTP ' + response.status);
@@ -185,6 +188,14 @@
           throw error;
         }
         return result;
+      })
+      .then(function (result) {
+        done();
+        return result;
+      }, function (error) {
+        done();
+        if (controller && controller.signal.aborted) throw new Error('Navidrome tardó demasiado en responder');
+        throw error;
       });
   };
 

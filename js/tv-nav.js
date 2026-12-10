@@ -185,23 +185,36 @@
     });
   }
 
-  // En las listas de canciones, arriba y abajo cambian de canción conservando el
-  // control; izquierda y derecha recorren los controles de la fila.
-  function trackRowTarget(current, others, direction) {
-    var row = current.closest('.track-row');
+  // En las listas de canciones y en la cola, arriba y abajo cambian de canción conservando
+  // el control. Solo se mira la fila de al lado: repasar toda la lista en cada pulsación
+  // frenaba el mando con cientos de canciones.
+  function rowStep(current, direction) {
+    if (direction !== 'up' && direction !== 'down') return null;
+    var row = current && current.closest && current.closest('.track-row, .queue-row');
+    if (!row) return null;
+    var overlay = openOverlay();
+    if (overlay && !byId(overlay[0]).contains(row)) return null;
+    var next = direction === 'down' ? row.nextElementSibling : row.previousElementSibling;
+    if (!next || next.className.indexOf(row.classList.contains('queue-row') ? 'queue-row' : 'track-row') < 0) return null;
+    var controls = Array.prototype.filter.call(next.querySelectorAll(FOCUSABLE), usable);
+    return controls.filter(function (element) { return element.className === current.className; })[0] ||
+      closestTo(rectOf(current), controls);
+  }
+
+  // Izquierda y derecha recorren los controles de la fila.
+  function trackRowTarget(current, direction) {
+    var row = current.closest('.track-row, .queue-row');
     if (!row) return null;
     if (direction === 'left' || direction === 'right') {
       var all = Array.prototype.filter.call(row.querySelectorAll(FOCUSABLE), usable);
       return all[all.indexOf(current) + (direction === 'right' ? 1 : -1)] || null;
     }
-    var next = direction === 'down' ? row.nextElementSibling : row.previousElementSibling;
-    if (!next || !next.classList.contains('track-row')) return null;
-    var controls = others.filter(function (element) { return next.contains(element); });
-    return controls.filter(function (element) { return element.className === current.className; })[0] ||
-      closestTo(rectOf(current), controls);
+    return null;
   }
 
   function move(direction) {
+    var step = rowStep(document.activeElement, direction);
+    if (step) return focusElement(step);
     var list = candidates();
     var current = document.activeElement;
     if (!current || list.indexOf(current) < 0) {
@@ -223,7 +236,7 @@
     }
     var others = list.filter(function (element) { return element !== current; });
     var same = others.filter(function (element) { return region(element) === zone; });
-    var target = trackRowTarget(current, others, direction) || pickAmong(current, same, direction);
+    var target = trackRowTarget(current, direction) || pickAmong(current, same, direction);
     if (!target && zone === 'nav' && direction === 'down') {
       var content = others.filter(function (element) { return region(element) === 'content'; });
       // «Canción actual» no tiene controles en el contenido: se baja a la barra.
@@ -373,7 +386,9 @@
   var holdTimer = 0;
   var holdTarget = null;
   var holdFired = false;
-  var holdSeen = 0;
+  // La TV repite el keydown de OK sin marcar repeat: hasta soltar, solo cuenta el primero.
+  var okDown = false;
+  var okSeen = 0;
 
   function startHold(target) {
     holdTarget = target;
@@ -416,6 +431,14 @@
   function handle(event) {
     var code = event.keyCode;
     var target = document.activeElement;
+    if (code === KEY.ENTER) {
+      var now = Date.now();
+      // El plazo cubre una tecla soltada de la que no llegara aviso.
+      var repeated = okDown && now - okSeen < 1500;
+      okDown = true;
+      okSeen = now;
+      if (repeated) return true;
+    }
     if (editing) {
       if (code === KEY.IME_DONE || (code === KEY.ENTER && editing.tagName !== 'TEXTAREA')) finishEdit();
       else if (code === KEY.IME_CANCEL || code === KEY.BACK || code === KEY.ESCAPE) endEdit();
@@ -423,6 +446,14 @@
         endEdit();
         move(DIRECTIONS[code]);
       } else return false;
+      return true;
+    }
+    // Con una canción levantada en la cola, arriba y abajo la mueven y OK o Atrás la sueltan.
+    if (target && target.hasAttribute('data-lifted')) {
+      if (code === KEY.UP || code === KEY.DOWN) emitStep(target, DIRECTIONS[code]);
+      else if (code === KEY.ENTER || code === KEY.BACK || code === KEY.ESCAPE) {
+        target.dispatchEvent(new root.CustomEvent('sonaris:drop'));
+      } else if (!DIRECTIONS[code]) return media(code);
       return true;
     }
     if (code === KEY.BACK || code === KEY.ESCAPE) {
@@ -443,10 +474,7 @@
       return true;
     }
     if (code === KEY.ENTER && target && target.hasAttribute('data-long-press')) {
-      // La TV repite el keydown sin marcar repeat: solo cuenta el primero de la pulsación.
-      var now = Date.now();
-      if (holdTarget !== target || now - holdSeen > 400) startHold(target);
-      holdSeen = now;
+      startHold(target);
       return true;
     }
     if (code === KEY.ENTER && target) {
@@ -466,7 +494,9 @@
   }, true);
 
   root.addEventListener('keyup', function (event) {
-    if (event.keyCode !== KEY.ENTER || !holdTarget) return;
+    if (event.keyCode !== KEY.ENTER) return;
+    okDown = false;
+    if (!holdTarget) return;
     var target = endHold();
     event.preventDefault();
     event.stopPropagation();

@@ -74,6 +74,10 @@
   var nowPlayingTrackId = null;
   var NOW_PLAYING_LYRIC_WINDOW = 7;
   var appToastTimer = null;
+  var playlistRemovalPending = false;
+  // Canción de la cola «levantada» para moverla con el mando.
+  var liftedSong = null;
+  var movingQueueRow = false;
   var playlistsView = SonarisPlaylistsView.create({ items: document.getElementById('library-items') });
   var searchInput = document.getElementById('search-query');
   var searchView = SonarisSearchView.create({
@@ -939,9 +943,19 @@
       setIcon(remove, 'remove');
       remove.setAttribute('aria-label', 'Quitar de la playlist: ' + (track.title || 'canción'));
       remove.addEventListener('click', function () {
+        // Hasta que la lista se redibuja, los índices son los de antes: otra pulsación
+        // quitaría la canción equivocada.
+        if (playlistRemovalPending) return;
+        playlistRemovalPending = true;
+        var generation = navigationGeneration;
         api.updatePlaylist(playlist.id, { songIndexesToRemove: [index] })
-          .then(function () { openPlaylist(playlist.id); })
-          .catch(showError);
+          .then(function () {
+            showToast('Quitada de la playlist: ' + (track.title || 'canción'));
+            if (generation !== navigationGeneration) return;
+            return refreshPlaylist(playlist.id, index);
+          })
+          .catch(showError)
+          .then(function () { playlistRemovalPending = false; });
       });
       row.appendChild(remove);
     }
@@ -1137,7 +1151,9 @@
     return api.getAlbum(album.id).then(function (details) {
       if (generation === navigationGeneration) showTracks(details);
     }).catch(function (error) {
-      if (generation === navigationGeneration) showError(error);
+      if (generation !== navigationGeneration) return;
+      if (pushHistory !== false) currentRoute = routeHistory.pop();
+      showError(error);
     });
   }
 
@@ -1153,7 +1169,23 @@
       if (generation !== navigationGeneration) return;
       showTracks(playlist, playlist);
     }).catch(function (error) {
-      if (generation === navigationGeneration) showError(error);
+      if (generation !== navigationGeneration) return;
+      if (pushHistory !== false) currentRoute = routeHistory.pop();
+      showError(error);
+    });
+  }
+
+  // Vuelve a pintar la playlist abierta y deja el foco en el mismo puesto.
+  function refreshPlaylist(id, removedIndex) {
+    var returning = returnPlaylistId;
+    var loading = openPlaylist(id, false);
+    returnPlaylistId = returning;
+    var generation = navigationGeneration;
+    return loading.then(function () {
+      if (generation !== navigationGeneration) return;
+      var buttons = items.querySelectorAll('.track-row .track-queue');
+      var target = buttons[Math.min(removedIndex, buttons.length - 1)];
+      if (target) SonarisTv.focus(target);
     });
   }
 
@@ -2123,7 +2155,7 @@
       document.getElementById('playlist-editor').hidden = true;
       editingPlaylist = null;
       setMessage('Playlist guardada en Navidrome');
-      if (editedId && activePlaylist && activePlaylist.id === editedId) openPlaylist(editedId);
+      if (editedId && activePlaylist && activePlaylist.id === editedId) openPlaylist(editedId, false);
       else loadSection('playlists');
     }).catch(function (error) {
       message.textContent = error.message;
@@ -3128,72 +3160,162 @@
     (target || document.getElementById('queue-close')).focus();
   }
 
+  // La que suena no se mueve y ninguna puede colocarse por encima de ella.
+  function updateQueueButtons(row, currentIndex, total) {
+    var index = Number(row.getAttribute('data-queue-index'));
+    var fixed = SonarisKVPlayer.isPlaybackLocked() || index === currentIndex;
+    row.querySelector('.queue-up').disabled = fixed || index - 1 <= currentIndex || index - 1 < 0;
+    row.querySelector('.queue-down').disabled = fixed || index + 1 >= total;
+  }
+
+  function dropSong() {
+    if (!liftedSong) return;
+    liftedSong.row.classList.remove('is-lifted');
+    liftedSong.row.querySelector('.queue-song').removeAttribute('data-lifted');
+    liftedSong = null;
+  }
+
+  function liftSong(row, track, quiet) {
+    var queue = SonarisKVPlayer.getQueue();
+    var index = Number(row.getAttribute('data-queue-index'));
+    if (SonarisKVPlayer.isPlaybackLocked()) return showToast('En Ritmo la cola la lleva el anfitrión');
+    if (index === queue.index) return showToast('La canción que suena no se puede mover');
+    dropSong();
+    liftedSong = { row: row, track: track, index: index };
+    row.classList.add('is-lifted');
+    row.querySelector('.queue-song').setAttribute('data-lifted', '');
+    if (!quiet) showToast('Arriba y abajo para moverla · OK para soltarla');
+  }
+
+  // Se mueve la vecina, no la levantada: así esta no pierde el foco ni hay que redibujar la cola.
+  function moveLifted(direction) {
+    if (!liftedSong || (direction !== 'up' && direction !== 'down')) return;
+    var row = liftedSong.row;
+    var other = direction === 'up' ? row.previousElementSibling : row.nextElementSibling;
+    var queue = SonarisKVPlayer.getQueue();
+    if (!other || !other.classList.contains('queue-row')) return;
+    var from = Number(row.getAttribute('data-queue-index'));
+    var to = Number(other.getAttribute('data-queue-index'));
+    if (to === queue.index) return;
+    movingQueueRow = true;
+    SonarisKVPlayer.moveInQueue(from, to);
+    movingQueueRow = false;
+    row.parentNode.insertBefore(other, direction === 'up' ? row.nextSibling : row);
+    row.setAttribute('data-queue-index', String(to));
+    other.setAttribute('data-queue-index', String(from));
+    updateQueueButtons(row, queue.index, queue.tracks.length);
+    updateQueueButtons(other, queue.index, queue.tracks.length);
+    liftedSong.index = to;
+    SonarisTv.focus(row.querySelector('.queue-song'));
+  }
+
+  function queueRow(track, index, currentIndex, total) {
+    var row = document.createElement('div');
+    row.className = 'queue-row' + (index === currentIndex ? ' is-current' : '');
+    row.setAttribute('data-queue-index', String(index));
+    function at() { return Number(row.getAttribute('data-queue-index')); }
+    var cover = document.createElement('img');
+    cover.className = 'queue-track-cover';
+    cover.alt = '';
+    cover.setAttribute('aria-hidden', 'true');
+    setCover(cover, track.coverArt || track.albumId, 72);
+    row.appendChild(cover);
+    var song = document.createElement('button');
+    song.type = 'button';
+    song.className = 'queue-track-info queue-song';
+    var name = document.createElement('span');
+    name.className = 'queue-track-name';
+    var trackTitle = track.title || 'Canción sin título';
+    if (index === currentIndex) setIconText(name, 'playing', trackTitle);
+    else name.textContent = trackTitle;
+    song.appendChild(name);
+    if (track.artist) {
+      var artist = document.createElement('span');
+      artist.className = 'queue-track-artist';
+      artist.textContent = track.artist;
+      song.appendChild(artist);
+    }
+    song.setAttribute('data-long-press', '');
+    song.addEventListener('sonaris:longpress', function () { liftSong(row, track); });
+    song.addEventListener('sonaris:step', function (event) { moveLifted(event.detail); });
+    song.addEventListener('sonaris:drop', function () {
+      dropSong();
+      showToast('Canción colocada');
+    });
+    song.addEventListener('click', function () { showToast('Mantén OK para moverla'); });
+    row.appendChild(song);
+    [['queue-up', 'move-up', -1, 'Mover hacia arriba'],
+      ['queue-down', 'move-down', 1, 'Mover hacia abajo']].forEach(function (control) {
+      var move = document.createElement('button');
+      move.type = 'button';
+      move.className = control[0];
+      setIcon(move, control[1]);
+      move.setAttribute('aria-label', control[3]);
+      move.addEventListener('click', function () {
+        var from = at();
+        queueFocus = { index: from + control[2], label: control[3] };
+        SonarisKVPlayer.moveInQueue(from, from + control[2]);
+      });
+      row.appendChild(move);
+    });
+    var remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'queue-remove';
+    setIcon(remove, 'remove');
+    remove.setAttribute('aria-label', 'Quitar de la cola');
+    remove.disabled = SonarisKVPlayer.isPlaybackLocked();
+    remove.addEventListener('click', function () {
+      queueFocus = { index: at(), label: 'Quitar de la cola' };
+      SonarisKVPlayer.removeFromQueue(at());
+    });
+    row.appendChild(remove);
+    updateQueueButtons(row, currentIndex, total);
+    return row;
+  }
+
+  // La cola solo se dibuja mientras está abierta: con cientos de canciones, rehacerla en
+  // cada cambio de canción congelaba la TV.
   function renderQueue(tracks, currentIndex) {
+    markPlayingRows();
+    // Moviendo una canción las filas ya se recolocan solas.
+    if (movingQueueRow) return;
     var queueItems = document.getElementById('queue-items');
+    var lifted = liftedSong;
+    liftedSong = null;
     queueItems.textContent = '';
+    if (document.getElementById('queue-panel').hidden) return;
     // La cola empieza en la canción que suena; las anteriores siguen disponibles con "anterior".
     var first = Math.max(0, currentIndex);
-    tracks.forEach(function (track, index) {
-      if (index < first) return;
-      var row = document.createElement('div');
-      row.className = 'queue-row' + (index === currentIndex ? ' is-current' : '');
-      row.setAttribute('data-queue-index', String(index));
-      var cover = document.createElement('img');
-      cover.className = 'queue-track-cover';
-      cover.alt = '';
-      cover.setAttribute('aria-hidden', 'true');
-      setCover(cover, track.coverArt || track.albumId, 72);
-      row.appendChild(cover);
-      var information = document.createElement('div');
-      information.className = 'queue-track-info';
-      var name = document.createElement('span');
-      name.className = 'queue-track-name';
-      var trackTitle = track.title || 'Canción sin título';
-      if (index === currentIndex) setIconText(name, 'playing', trackTitle);
-      else name.textContent = trackTitle;
-      information.appendChild(name);
-      if (track.artist) {
-        var artist = document.createElement('span');
-        artist.className = 'queue-track-artist';
-        artist.textContent = track.artist;
-        information.appendChild(artist);
-      }
-      row.appendChild(information);
-      [['move-up', index - 1, 'Mover hacia arriba'],
-        ['move-down', index + 1, 'Mover hacia abajo']].forEach(function (control) {
-        var move = document.createElement('button');
-        move.type = 'button';
-        setIcon(move, control[0]);
-        move.setAttribute('aria-label', control[2]);
-        // La que suena no se mueve y ninguna puede colocarse por encima de ella.
-        move.disabled = SonarisKVPlayer.isPlaybackLocked() || index === currentIndex ||
-          control[1] <= currentIndex || control[1] < 0 || control[1] >= tracks.length;
-        move.addEventListener('click', function () {
-          queueFocus = { index: control[1], label: control[2] };
-          SonarisKVPlayer.moveInQueue(index, control[1]);
-        });
-        row.appendChild(move);
-      });
-      var remove = document.createElement('button');
-      remove.type = 'button';
-      setIcon(remove, 'remove');
-      remove.setAttribute('aria-label', 'Quitar de la cola');
-      remove.disabled = SonarisKVPlayer.isPlaybackLocked();
-      remove.addEventListener('click', function () {
-        queueFocus = { index: index, label: 'Quitar de la cola' };
-        SonarisKVPlayer.removeFromQueue(index);
-      });
-      row.appendChild(remove);
-      queueItems.appendChild(row);
-    });
-    restoreQueueFocus(queueItems);
-    markPlayingRows();
+    var fragment = document.createDocumentFragment();
+    for (var index = first; index < tracks.length; index += 1) {
+      fragment.appendChild(queueRow(tracks[index], index, currentIndex, tracks.length));
+    }
+    queueItems.appendChild(fragment);
     if (!tracks.length) {
       var empty = document.createElement('p');
       empty.className = 'card-subtitle';
       empty.textContent = 'La cola está vacía.';
       queueItems.appendChild(empty);
     }
+    restoreQueueFocus(queueItems);
+    // Si la cola cambia sola (acaba una canción), la levantada sigue en la mano.
+    if (lifted) {
+      var at = tracks[lifted.index] === lifted.track ? lifted.index : tracks.indexOf(lifted.track);
+      var row = at > currentIndex && queueItems.querySelector('[data-queue-index="' + at + '"]');
+      if (row) {
+        liftSong(row, lifted.track, true);
+        SonarisTv.focus(row.querySelector('.queue-song'));
+      }
+    }
+  }
+
+  function drawOpenQueue() {
+    var queue = SonarisKVPlayer.getQueue();
+    renderQueue(queue.tracks, queue.index);
+    // El foco entra en la lista de canciones: así abajo recorre canciones, no botones.
+    var first = !document.getElementById('queue-panel').hidden &&
+      document.querySelector('#queue-items .queue-song');
+    if (first) SonarisTv.focus(first);
   }
 
   function showError(error) {
@@ -3745,6 +3867,9 @@
     pickerTrack = null;
   });
   SonarisKVPlayer.setQueueListener(renderQueue);
+  // Van después de los del reproductor, que son los que abren y cierran el panel.
+  document.getElementById('queue-open').addEventListener('click', drawOpenQueue);
+  document.getElementById('queue-close').addEventListener('click', drawOpenQueue);
   SonarisKVPlayer.setPlayStateListener(markPlayingRows);
   SonarisKVPlayer.setPlaybackListener(function (track) {
     markPlayingRows();

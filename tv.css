@@ -270,3 +270,27 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 /* En la tele se ve desde lejos: barras más grandes. */
 .playing-eq { width: 28px; height: 28px; gap: 4px; }
 .playing-eq i { width: 6px; }
+
+/* ---- Sin animaciones ---------------------------------------------------
+   Cualquier animación frena la TV. Lo que dependía de una queda fijo u oculto. */
+*, *::before, *::after { animation: none !important; transition: none !important; }
+.playing-eq i { transform: scaleY(.5); }
+.playing-eq i:nth-child(2) { transform: scaleY(1); }
+.playing-eq i:nth-child(3) { transform: scaleY(.7); }
+.phone-radar span, .stories-confetti, .stories-flash, .stories-roulette.is-found::after,
+.wrapped-orbit { display: none !important; }
+.phone-equalizer i { transform: scaleY(.45); }
+.phone-equalizer i:nth-child(3n+1) { transform: scaleY(.9); }
+.phone-equalizer i:nth-child(3n+2) { transform: scaleY(.65); }
+.wrapped-whispers p:first-child { opacity: 1; }
+
+/* ---- Cola: la canción es un control y se puede levantar ---------------- */
+.app ~ .overlay-panel .queue-row button.queue-song,
+.app:not(.is-connect-screen) ~ .overlay-panel .queue-row button.queue-song {
+  min-width: 0; padding: .3rem .6rem; border: 0; border-radius: 9px; background: transparent; text-align: left;
+}
+.app ~ .overlay-panel .queue-row.is-lifted,
+.app:not(.is-connect-screen) ~ .overlay-panel .queue-row.is-lifted {
+  position: relative; z-index: 1; margin: 0 -12px 0 20px; border: 3px solid #fff; background: #3d5242;
+}
+.queue-row.is-lifted .queue-track-name::before { content: "↕ "; }
