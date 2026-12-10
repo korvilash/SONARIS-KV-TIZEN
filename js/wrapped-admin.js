@@ -13,8 +13,10 @@
     return from + '. Deja de contar el ' + day(edition.to) + '.';
   }
 
+  var LAST_YEAR = 3000;
+
   // Botones disponibles para la edición que se está viendo. `confirm` pide pulsar dos veces.
-  function actions(editions, edition, currentYear) {
+  function actions(editions, edition) {
     var latest = editions[editions.length - 1];
     var list = [{
       label: edition.unlocked ? 'Volver a bloquear para todos' : 'Desbloquear Wrapped para todos',
@@ -32,8 +34,8 @@
       ? { label: 'Reabrir el recuento de ' + latest.year, payload: { action: 'reopen', year: latest.year } }
       : { label: 'Cerrar el recuento de ' + latest.year, confirm: true,
         payload: { action: 'close', year: latest.year } });
-    // El siguiente se crea solo; a mano solo se puede adelantar el del año en curso.
-    if (latest.year <= (currentYear || new Date().getFullYear())) {
+    // El siguiente se crea solo cada año; a mano se puede adelantar hasta el 3000.
+    if (latest.year < LAST_YEAR) {
       list.push({ label: 'Crear Wrapped ' + (latest.year + 1), confirm: true,
         payload: { action: 'create', year: latest.year + 1 } });
     }
@@ -44,21 +46,23 @@
     return list;
   }
 
-  // Desde cuándo ven los demás, por defecto, la espera del último Wrapped.
-  function teaser(latest, node, run) {
+  // Qué ven los demás por defecto: la espera del último o el Wrapped anterior.
+  // En la TV no se elige fecha.
+  function teaser(latest, previous, node, run) {
     var box = node('div', 'wrapped-admin-teaser');
     box.appendChild(node('p', 'wrapped-admin-period', latest.announced
-      ? 'Todos ven por defecto la espera de ' + latest.year + ' desde el ' + day(latest.teaser) + '.'
-      : 'La espera de ' + latest.year + ' se mostrará por defecto el ' + day(latest.teaser) + '.'));
-    // En la TV no se elige fecha: solo se puede mostrar ya.
-    if (latest.announced) return box;
+      ? 'Ahora todos ven por defecto la pantalla de bloqueo de ' + latest.year + '.'
+      : 'Ahora todos ven por defecto el Wrapped ' + previous.year + '.'));
     var row = node('div', 'wrapped-admin-actions');
-    var element = node('button', 'secondary-button', 'Mostrarla ya');
+    var change = latest.announced ? { action: 'hide', year: latest.year }
+      : { action: 'teaser', year: latest.year, at: 'now' };
+    var element = node('button', 'secondary-button', latest.announced
+      ? 'Mostrar por defecto el Wrapped ' + previous.year
+      : 'Mostrar por defecto la pantalla de bloqueo de ' + latest.year);
     element.type = 'button';
     element.addEventListener('click', function () {
       element.disabled = true;
-      run({ action: 'teaser', year: latest.year, at: 'now' })
-        .catch(function () { element.disabled = false; });
+      run(change).catch(function () { element.disabled = false; });
     });
     row.appendChild(element);
     box.appendChild(row);
@@ -96,7 +100,11 @@
     });
     box.appendChild(buttons);
     var latest = editions[editions.length - 1];
-    if (!latest.unlocked && editions.length > 1) box.appendChild(teaser(latest, node, run));
+    if (edition === latest && latest.year < LAST_YEAR) {
+      box.appendChild(node('p', 'wrapped-admin-period',
+        'Crear el Wrapped ' + (latest.year + 1) + ' cierra en ese momento el recuento de ' + latest.year + '.'));
+    }
+    if (!latest.unlocked && editions.length > 1) box.appendChild(teaser(latest, editions[editions.length - 2], node, run));
     return box;
   }
 
