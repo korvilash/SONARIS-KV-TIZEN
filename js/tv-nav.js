@@ -95,7 +95,7 @@
 
   function byId(id) { return document.getElementById(id); }
   function player() { return root.SonarisKVPlayer; }
-  function storiesOpen() { return Boolean(document.querySelector('.stories')); }
+  function storiesOpen() { return Boolean(document.querySelector('.wx')); }
 
   function openOverlay() {
     for (var i = 0; i < OVERLAYS.length; i += 1) {

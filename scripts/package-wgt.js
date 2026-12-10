@@ -12,7 +12,7 @@ const { execFileSync, execSync } = require('node:child_process');
 
 const root = path.join(__dirname, '..');
 // Solo lo que la aplicación necesita en la TV.
-const FILES = ['config.xml', 'icon.png', 'index.html', 'styles.css', 'tv.css', 'js', 'assets'];
+const FILES = ['config.xml', 'icon.png', 'index.html', 'styles.css', 'tv.css', 'wrapped-show.css', 'js', 'assets'];
 
 function list(name) {
   const full = path.join(root, name);

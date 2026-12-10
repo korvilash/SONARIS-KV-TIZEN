@@ -10,8 +10,7 @@ button:focus, input:focus, textarea:focus, summary:focus, [tabindex="0"]:focus,
 .app:not(.is-connect-screen) button:focus,
 .app:not(.is-connect-screen) input:focus,
 .app:not(.is-connect-screen) ~ .overlay-panel button:focus,
-.app:not(.is-connect-screen) ~ .overlay-panel input:focus,
-.stories button:focus {
+.app:not(.is-connect-screen) ~ .overlay-panel input:focus {
   outline: 3px solid #fff;
   outline-offset: 2px;
   box-shadow: 0 0 0 7px rgba(var(--tone), .55);
@@ -45,7 +44,6 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 .app.is-connect-screen .connect-gallery-image { animation: none !important; }
 
 /* Wrapped: las historias se manejan con las flechas. */
-.stories-option:focus { transform: scale(1.03); }
 
 /* Editor de playlist en una columna: arriba y abajo recorren los campos. */
 #playlist-editor .overlay-card label { display: block; margin: .75rem 0 .35rem; }
@@ -277,8 +275,7 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 .playing-eq i { transform: scaleY(.5); }
 .playing-eq i:nth-child(2) { transform: scaleY(1); }
 .playing-eq i:nth-child(3) { transform: scaleY(.7); }
-.phone-radar span, .stories-confetti, .stories-flash, .stories-roulette.is-found::after,
-.wrapped-orbit { display: none !important; }
+.phone-radar span, .wrapped-orbit { display: none !important; }
 .phone-equalizer i { transform: scaleY(.45); }
 .phone-equalizer i:nth-child(3n+1) { transform: scaleY(.9); }
 .phone-equalizer i:nth-child(3n+2) { transform: scaleY(.65); }

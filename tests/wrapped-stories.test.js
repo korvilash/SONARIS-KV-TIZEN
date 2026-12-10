@@ -2,84 +2,95 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Stories = require('../js/wrapped-stories.js');
 
-const monthly = Array.from({ length: 12 }, (_, index) => ({
-  month: index + 1, listen_count: index === 2 ? 9 : 1, listened_seconds: 60
-}));
-const artist = (name) => ({ name, listen_count: 3 });
+const songs = (count) => Array.from({ length: count }, (_, i) => ({ track_id: 's' + i, title: 'T' + i, artist: 'A', listen_count: 30 - i }));
+const named = (count) => Array.from({ length: count }, (_, i) => ({ name: 'N' + i, artist: 'A', listen_count: 30 - i }));
+const full = {
+  year: 2026, listen_count: 400, listened_seconds: 90000, first_listen: { track_id: 'primera', title: 'Primera', artist: 'B', started_at: '2026-01-01T10:00:00Z' }, unique: { tracks: 90 },
+  music_age: { age: 7, artists: [], coverage: 1 }, genres: { count: 1, coverage: 1, items: [{ name: 'Pop', listen_count: 4 }] },
+  status: { key: 'fiel', metrics: { top_artists_share: 0.8 } },
+  top_tracks: songs(25), top_albums: named(25), top_artists: named(10)
+};
 
-test('stories follow the order of a year recap and skip what has no data', () => {
-  const slides = Stories.buildSlides({
-    year: 2026, listen_count: 20, listened_seconds: 1200, monthly,
-    first_listen: { title: 'Primera', artist: 'A', started_at: '2026-01-01T00:10:00Z' },
-    top_artists: [artist('A'), artist('B')],
-    top_albums: [{ name: 'Álbum', artist: 'A', listen_count: 2 }],
-    top_tracks: []
-  }, { listen_count: 10 }, new Date('2026-01-10T12:00:00Z'));
-  assert.deepEqual(slides.map((slide) => slide.type), [
-    'intro', 'first', 'plays', 'time', 'quiz', 'winner', 'winner', 'top', 'top', 'evolution', 'month', 'summary'
-  ]);
-  assert.equal(slides[2].average, 2);
-  assert.equal(slides[2].change, 100);
-  assert.equal(slides[10].month.month, 3);
+test('the seventeen stories follow the order of the recap', () => {
+  const slides = Stories.buildSlides(full);
+  assert.deepEqual(slides.map((slide) => slide.type), ['intro', 'first', 'minutes', 'age', 'genres', 'status', 'songs',
+    'third', 'second', 'winner', 'topsongs', 'playlist', 'crate', 'topalbums', 'artists', 'farewell', 'summary']);
+  assert.deepEqual(slides.filter((slide) => slide.place).map((slide) => slide.song.title), ['T2', 'T1', 'T0']);
+  assert.deepEqual([slides[10].items.length, slides[12].items.length, slides[13].items.length, slides[14].items.length],
+    [20, 3, 20, 5]);
 });
 
-test('songs are revealed as a countdown before the full list', () => {
-  const songs = ['Uno', 'Dos', 'Tres', 'Cuatro'].map((title) => ({ title, artist: 'A', listen_count: 1 }));
-  const slides = Stories.buildSlides({
-    year: 2026, listen_count: 4, listened_seconds: 60, monthly, top_artists: [], top_albums: [], top_tracks: songs
-  }, null, new Date('2026-02-01T00:00:00Z'));
-  assert.deepEqual(slides.filter((slide) => slide.type === 'countdown').map((slide) => [slide.place, slide.song.title]),
-    [[3, 'Tres'], [2, 'Dos'], [1, 'Uno']]);
-  assert.equal(slides.find((slide) => slide.type === 'topsongs').items.length, 4);
-  assert.ok(!slides.some((slide) => slide.type === 'quiz'));
+test('with very few listens only what exists is shown', () => {
+  const slides = Stories.buildSlides({ year: 2026, listen_count: 1, listened_seconds: 90, top_tracks: songs(1),
+    top_albums: named(1), top_artists: named(1), genres: null, music_age: null, status: { key: 'estreno', metrics: {} } });
+  assert.deepEqual(slides.map((slide) => slide.type),
+    ['intro', 'minutes', 'status', 'winner', 'topsongs', 'playlist', 'crate', 'topalbums', 'artists', 'farewell', 'summary']);
 });
 
 test('a year without listens shows a single story', () => {
-  assert.deepEqual(Stories.buildSlides({ year: 2025, listen_count: 0, monthly: [] }, null, new Date()),
-    [{ type: 'empty' }]);
+  assert.deepEqual(Stories.buildSlides({ year: 2025, listen_count: 0 }), [{ type: 'empty' }]);
 });
 
-test('each story gets its own song and the countdown keeps its own', () => {
-  const top = ['a', 'b', 'c', 'd'].map((id) => ({ track_id: id }));
-  const slides = [
-    { type: 'intro' }, { type: 'plays' }, { type: 'countdown', song: top[0] },
-    { type: 'winner', subject: { key: 'albums' } }, { type: 'time' }
-  ];
-  assert.deepEqual(Stories.soundtrack(slides, { top_tracks: top }, ['a', 'x', 'y']), ['d', 'x', 'a', null, 'y']);
+test('the podium keeps its own songs and the other stories do not spoil them', () => {
+  const slides = Stories.buildSlides(full);
+  const music = Stories.soundtrack(slides, full, ['extra']);
+  const podium = ['s0', 's1', 's2'];
+  slides.forEach((slide, i) => {
+    if (slide.place) assert.equal(music[i], podium[slide.place - 1]);
+    else if (!['farewell', 'summary'].includes(slide.type)) assert.ok(!podium.includes(music[i]), slide.type);
+  });
 });
 
-// Doble de DOM mínimo para abrir las historias y llegar a la cuenta atrás.
+test('every musical status explains itself with its numbers', () => {
+  const metrics = { top_artists_share: 0.8, repeat_share: 0.6, new_artists_share: 0.5, genres: 12, tracks: 340,
+    days_share: 0.9, minutes_per_day: 120 };
+  Object.keys(Stories.states).forEach((key) => {
+    const text = Stories.reason({ key, metrics });
+    assert.ok(text && !text.includes('NaN') && !text.includes('undefined'), key);
+  });
+});
+
 function fakeElement() {
-  return {
-    children: [], style: { setProperty() {} }, textContent: '',
+  const element = {
+    children: [], style: { setProperty() {}, removeProperty() {} }, textContent: '', className: '', buttons: [],
     classList: { add() {}, remove() {}, toggle() {} },
-    setAttribute() {}, removeAttribute() {}, addEventListener() {}, focus() {}, click() {},
+    setAttribute() {}, removeAttribute() {}, addEventListener(type, run) { if (type === 'click') this.run = run; },
+    focus() {}, click() { if (this.run) this.run({ stopPropagation() {} }); },
     appendChild(child) { this.children.push(child); return child; },
     insertBefore(child) { this.children.push(child); return child; },
     querySelector: () => null, querySelectorAll: () => [], contains: () => false, remove() {}
   };
+  return element;
 }
 
-test('every story renders while moving forward with the remote', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+test('on the TV every story opens with the remote and without timers', () => {
   let onKey;
+  const created = [];
+  global.tizen = {};
   global.document = {
-    body: fakeElement(), activeElement: null,
-    createElement: fakeElement, getElementById: () => null, querySelector: () => null
+    body: fakeElement(), activeElement: null, getElementById: () => null, querySelector: () => null,
+    createElement: () => { const element = fakeElement(); created.push(element); return element; }
   };
   global.addEventListener = (name, handler) => { if (name === 'keydown') onKey = handler; };
   global.removeEventListener = () => {};
   let closed = false;
-  const songs = ['a', 'b', 'c'].map((id) => ({ track_id: id, title: id, artist: 'A', listen_count: 1 }));
-  Stories.open({
-    data: { year: 2025, listen_count: 3, listened_seconds: 180, monthly, top_artists: [], top_albums: [], top_tracks: songs },
-    onClose: () => { closed = true; }
-  });
-  const press = (keyCode) => onKey({ keyCode, stopPropagation() {}, preventDefault() {} });
-  for (let step = 0; step < 20; step += 1) {
+  Stories.open({ data: full, onClose: () => { closed = true; } });
+  const press = (keyCode) => onKey({ keyCode, target: {}, stopPropagation() {}, preventDefault() {} });
+  Stories.buildSlides(full).forEach(() => {
+    // Cada revelación es un botón: se pulsan los que van apareciendo.
+    for (let i = 0; i < created.length; i += 1) {
+      const button = created[i];
+      if (button.run && !button.pressed && /^(Abrir|Descubrir|Siguiente|Ver mi)/.test(button.textContent)) {
+        button.pressed = true;
+        button.click();
+      }
+    }
     press(39);
-    t.mock.timers.tick(6000);
-  }
+  });
   press(10009);
   assert.equal(closed, true);
+  const shown = created.map((element) => element.textContent);
+  ['Alma Fiel', '#1', 'Gracias por sonar con nosotros'].forEach((text) => assert.ok(shown.includes(text), text));
+  assert.ok(!shown.some((text) => /NaN|undefined/.test(text)));
+  delete global.tizen;
 });
