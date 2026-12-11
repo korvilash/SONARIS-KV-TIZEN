@@ -92,6 +92,51 @@ test('with an open queue the host accepts requests by itself and publishes the n
   assert.equal(calls.at(-1).action, 'leave');
 });
 
+test('with an open queue a request that cannot be found is discarded and does not block the next ones', async () => {
+  let pending = [
+    { requestId: 'bad', trackId: 'missing', addedBy: 'bob' },
+    { requestId: 'r2', trackId: 'asked', addedBy: 'bob' }
+  ];
+  const resolved = [];
+  const notices = [];
+  const player = createPlayer();
+  player.current = { id: 'now' };
+  player.queue = [player.current];
+  const service = Ritmo.create({
+    username: 'me',
+    player,
+    now: () => 1000,
+    onNotice: (text) => notices.push(text),
+    api: {
+      serverUrl: 'https://music.example.test',
+      getSong: (id) => id === 'missing' ? Promise.reject(new Error('Song not found')) : Promise.resolve({ id }),
+      getPlaylists: () => Promise.resolve([])
+    },
+    listen: {
+      isConfigured: () => true,
+      ritmo(change) {
+        if (!change) return Promise.resolve({ invites: [] });
+        if (change.action === 'resolve') {
+          resolved.push([change.requestId, change.accepted]);
+          pending = pending.filter((item) => item.requestId !== change.requestId);
+        }
+        return Promise.resolve(view('host', { queueMode: 'open', requests: pending }));
+      }
+    },
+    setInterval: () => 1,
+    clearInterval() {}
+  });
+  await service.createSession('Sala');
+  await service.poll();
+  // La que sí existe entra aunque la anterior falle.
+  assert.deepEqual(player.queue.map((track) => track.id), ['now', 'asked']);
+  for (let attempt = 0; attempt < 5; attempt += 1) await service.poll();
+  assert.deepEqual(resolved, [['r2', true], ['bad', false]]);
+  assert.equal(notices.length, 1);
+  assert.equal(service.getSnapshot().error, '');
+  await service.close();
+});
+
 test('deletes only its own playlists left by older versions', async () => {
   const { deleted } = create(() => Promise.resolve({}), createPlayer(), [
     { id: 'mine', name: '__sonaris_ritmo_v1_a3f01c7d__', owner: 'me' },
@@ -146,6 +191,21 @@ test('a guest asks Listen to hold the request, chains the next one and discounts
   assert.ok(timeouts.length >= 1, 'the next wait is scheduled right away');
 });
 
+test('a guest whose wait Listen refuses (all taken) falls back to the beat instead of retrying at once', async () => {
+  const { service, calls, timeouts } = createTimed(() => Promise.resolve(view('guest', {
+    rev: 7, heldMs: 0, currentTrack: { trackId: 't1' }, isPlaying: true, positionMs: 10000, positionAgeMs: 100
+  })));
+  await service.joinSession('a3f01c7d');
+  await service.poll();
+  // La primera respuesta (sin esperar) encadena la siguiente petición: es lo normal.
+  assert.equal(timeouts.length, 1);
+  timeouts[0]();
+  await service.poll();
+  // Pidió esperar (since/hold) y Listen respondió al momento con la misma versión.
+  const last = calls.filter((call) => call && call.action === 'sync').at(-1);
+  assert.deepEqual([last.since, last.hold], [7, 8]);
+  assert.equal(timeouts.length, 1, 'no immediate retry is chained');
+});
 test('the host publishes at once when it pauses, instead of waiting for the next beat', async () => {
   const player = createPlayer();
   player.current = { id: 'now' };

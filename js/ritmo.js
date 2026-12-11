@@ -12,10 +12,14 @@
   var WATCH_MS = 250;
   // Cuánto deja el invitado la petición abierta en Listen esperando un cambio.
   var HOLD_SECONDS = 8;
+  // Una espera más corta que esto, sin cambios, es que Listen no la aceptó.
+  var REFUSED_HOLD_MS = 1000;
   // Un salto mayor que esto entre lo esperado y lo que suena es un cambio de posición del anfitrión.
   var JUMP_SECONDS = 0.8;
   var MAX_LATENCY_MS = 1500;
   var INVITE_POLL_MS = 15000;
+  // En cola abierta, intentos de obtener una canción pedida antes de descartarla.
+  var ACCEPT_ATTEMPTS = 5;
 
   function isInternalPlaylist(name) {
     return typeof name === 'string' && name.indexOf(OLD_PREFIX) === 0;
@@ -75,6 +79,8 @@
     var player = options.player;
     var username = options.username || (api && api.username) || '';
     var onChange = options.onChange || function () {};
+    var onNotice = options.onNotice || function () {};
+    var failedAccepts = Object.create(null);
     var setTimer = options.setInterval || function (callback, delay) {
       return root.setInterval(callback, delay);
     };
@@ -272,11 +278,23 @@
       });
     }
 
+    // Una canción que no se puede obtener no debe reintentarse para siempre ni frenar a las demás.
+    function acceptAutomatically(active, item) {
+      return accept(active, item).catch(function () {
+        failedAccepts[item.requestId] = (failedAccepts[item.requestId] || 0) + 1;
+        if (failedAccepts[item.requestId] < ACCEPT_ATTEMPTS || session !== active) return null;
+        delete failedAccepts[item.requestId];
+        return roomCall(active, 'resolve', { requestId: item.requestId, accepted: false }).then(function () {
+          onNotice('No se pudo añadir una canción pedida: no está disponible.');
+        });
+      });
+    }
+
     function hostTick(active) {
       return publish(active).then(function () {
         if (session !== active || room.queueMode !== 'open' || !room.requests.length) return null;
         return room.requests.slice().reduce(function (work, item) {
-          return work.then(function () { return session === active ? accept(active, item) : null; });
+          return work.then(function () { return session === active ? acceptAutomatically(active, item) : null; });
         }, Promise.resolve()).then(function () {
           return session === active ? publish(active) : null;
         });
@@ -289,8 +307,11 @@
       var wait = lastRev === null ? {} : { since: lastRev, hold: HOLD_SECONDS };
       return roomCall(active, 'sync', wait).then(function (view) {
         if (session !== active) return null;
+        var previousRev = lastRev;
         lastRev = typeof view.rev === 'number' ? view.rev : null;
-        chain = lastRev !== null;
+        // Si Listen contesta al momento y sin novedades, no pudo dejar la petición en espera (están
+        // todas ocupadas): se espera al latido en vez de repetirla enseguida y saturar el servidor.
+        chain = lastRev !== null && !(lastRev === previousRev && (Number(view.heldMs) || 0) < REFUSED_HOLD_MS);
         // Lo que esperó en el servidor no es red; se resta para medirla.
         measure(now() - requestedAt - (Number(view.heldMs) || 0));
         var target = (view.positionMs + (view.isPlaying ? view.positionAgeMs + oneWay : 0)) / 1000;

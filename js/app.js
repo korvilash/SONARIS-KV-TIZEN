@@ -3642,7 +3642,8 @@
         listen: SonarisListen,
         player: SonarisKVPlayer,
         username: username,
-        onChange: handleRitmoChange
+        onChange: handleRitmoChange,
+        onNotice: showToast
       });
       social = SonarisKVSocial.create({
         api: connectedApi,
