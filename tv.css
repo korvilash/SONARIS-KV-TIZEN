@@ -291,3 +291,8 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
   position: relative; z-index: 1; margin: 0 -12px 0 20px; border: 3px solid #fff; background: #3d5242;
 }
 .queue-row.is-lifted .queue-track-name::before { content: "↕ "; }
+
+/* Con listas de mil canciones, lo que no se ve no se dibuja. La TV (Chromium 94)
+   necesita el alto exacto de cada fila: no entiende «auto 76px». */
+.library-items.is-list > .track-row { content-visibility: auto; contain-intrinsic-size: 76px; }
+#queue-items > .queue-row { content-visibility: auto; contain-intrinsic-size: 70px; }

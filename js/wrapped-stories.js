@@ -210,9 +210,24 @@
       var width = frame.clientWidth;
       var height = frame.clientHeight;
       if (width && height) overlay.style.setProperty('--u', Math.min(width / 100, height / 172) + 'px');
+      if (refit) refit();
     }
     measure();
     root.addEventListener('resize', measure);
+
+    // La colección no se puede desplazar: si no cabe, se encoge entera.
+    var refit = null;
+    function shrinkToFit(page, last) {
+      page.style.removeProperty('--u');
+      var unit = parseFloat(overlay.style.getPropertyValue('--u'));
+      for (var turn = 0; unit && turn < 4; turn += 1) {
+        var room = page.clientHeight - 4;
+        var used = last.offsetTop + last.offsetHeight;
+        if (!room || !(used > room)) return;
+        unit *= Math.max(.5, room / used - .02);
+        page.style.setProperty('--u', unit + 'px');
+      }
+    }
 
     function later(run, ms) {
       var at = index;
@@ -771,6 +786,8 @@
         clearEffects();
         page.textContent = '';
         frame.classList.remove('is-gold');
+        page.style.removeProperty('--u');
+        refit = null;
       }
 
       function sealed() {
@@ -884,6 +901,8 @@
         });
         var again = action(page, 'Abrir de nuevo', sealed);
         if (tv) again.focus({ preventScroll: true });
+        refit = function () { shrinkToFit(page, again); };
+        refit();
         share({ kicker: 'Mis artistas de ' + data.year, cards: slide.items.map(function (artist, rank) {
           return { item: artist, rank: rank + 1 };
         }) });
@@ -1390,6 +1409,7 @@
 
     function go(target) {
       panel = false;
+      refit = null;
       index = Math.max(0, Math.min(slides.length - 1, target));
       elapsed = 0;
       fills.forEach(function (fill, position) { fill.style.width = position < index ? '100%' : '0%'; });
