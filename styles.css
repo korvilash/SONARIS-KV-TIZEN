@@ -1108,6 +1108,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 
 .overlay-panel { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; padding: 4vh 5vw; background: rgba(2, 5, 3, .84); }
 .overlay-card { width: 100%; max-width: 920px; width: min(920px, 100%); max-height: 90vh; overflow: auto; padding: clamp(1.2rem, 2.5vw, 2rem); border: 1px solid rgba(225, 242, 231, .14); border-radius: 23px; background: linear-gradient(145deg, #1d1915, #13100e); box-shadow: 0 30px 90px rgba(0, 0, 0, .5); }
+.overlay-heading .queue-heading { display: flex; align-items: center; gap: .5rem; }
 .overlay-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .overlay-heading h2 { margin: 0; font-size: 1.45rem; }
 .queue-items { display: grid; gap: .45rem; margin-top: 1rem; }

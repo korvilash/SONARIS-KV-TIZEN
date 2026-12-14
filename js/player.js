@@ -33,7 +33,13 @@
   var currentTrack = null;
   var queue = [];
   var queueIndex = -1;
-  var shuffleBaseQueue = null;
+  var originalQueue = [];
+  var currentQueueEntry = null;
+  var pendingQueue = [];
+  var previousQueueEntries = [];
+  var playedQueueEntries = [];
+  var removedQueueEntries = [];
+  var queueEntryId = 0;
   var shuffle = false;
   var repeat = 'off';
   var activeSeekBar = null;
@@ -618,8 +624,104 @@
     lyricsContent.textContent = '';
   }
 
+  function refreshQueueState() {
+    queue = currentQueueEntry ? [currentQueueEntry.track] : [];
+    pendingQueue.forEach(function (entry) { queue.push(entry.track); });
+    queueIndex = currentQueueEntry ? 0 : -1;
+  }
+
+  function makeQueueEntries(tracks) {
+    return (tracks || []).map(function (track, index) {
+      return { id: ++queueEntryId, track: track, sourceIndex: index };
+    });
+  }
+
+  function shuffleEntries(entries) {
+    var shuffled = entries.slice();
+    for (var index = shuffled.length - 1; index > 0; index -= 1) {
+      var randomIndex = Math.floor(Math.random() * (index + 1));
+      var value = shuffled[index];
+      shuffled[index] = shuffled[randomIndex];
+      shuffled[randomIndex] = value;
+    }
+    return shuffled;
+  }
+
+  function orderEntriesByTemplate(template, entries) {
+    var remaining = entries.slice();
+    var ordered = [];
+    (template || []).forEach(function (entry) {
+      for (var index = 0; index < remaining.length; index += 1) {
+        if (remaining[index].id !== entry.id) continue;
+        ordered.push(remaining.splice(index, 1)[0]);
+        break;
+      }
+    });
+    return ordered.concat(remaining);
+  }
+
+  function queueEntryIds(entries) {
+    var ids = Object.create(null);
+    (entries || []).forEach(function (entry) { ids[entry.id] = true; });
+    return ids;
+  }
+
+  function rememberPlayed(entry) {
+    if (!entry || playedQueueEntries.some(function (played) { return played.id === entry.id; })) return;
+    playedQueueEntries.push(entry);
+  }
+
+  function collectPendingFromOriginal() {
+    var candidates = pendingQueue.slice();
+    var queuedIds = queueEntryIds(candidates);
+    var playedIds = queueEntryIds(playedQueueEntries);
+    var removedIds = queueEntryIds(removedQueueEntries);
+    originalQueue.forEach(function (entry) {
+      if (currentQueueEntry && entry.id === currentQueueEntry.id) return;
+      if (queuedIds[entry.id] || playedIds[entry.id] || removedIds[entry.id]) return;
+      candidates.push(entry);
+      queuedIds[entry.id] = true;
+    });
+    return candidates;
+  }
+
+  function pendingInCollectionOrder() {
+    var pending = collectPendingFromOriginal();
+    var currentSourceIndex = currentQueueEntry ? currentQueueEntry.sourceIndex : null;
+    if (currentSourceIndex === null || currentSourceIndex < 0) {
+      return orderEntriesByTemplate(originalQueue, pending);
+    }
+
+    var wrapsPlaylist = repeat === 'all';
+    pending = pending.filter(function (entry) {
+      if (entry.sourceIndex === null) return true;
+      return entry.sourceIndex > currentSourceIndex ||
+        (wrapsPlaylist && entry.sourceIndex < currentSourceIndex);
+    });
+    var template = originalQueue.slice(currentSourceIndex + 1);
+    if (wrapsPlaylist) template = template.concat(originalQueue.slice(0, currentSourceIndex));
+    return orderEntriesByTemplate(template, pending);
+  }
+
+  function repeatCycleEntries() {
+    var removedIds = queueEntryIds(removedQueueEntries);
+    var entries;
+    if (shuffle) {
+      entries = previousQueueEntries.concat(currentQueueEntry ? [currentQueueEntry] : []);
+    } else {
+      entries = originalQueue.slice();
+      var knownIds = queueEntryIds(entries);
+      previousQueueEntries.concat(currentQueueEntry ? [currentQueueEntry] : []).forEach(function (entry) {
+        if (entry.sourceIndex !== null || knownIds[entry.id]) return;
+        entries.push(entry);
+        knownIds[entry.id] = true;
+      });
+    }
+    return entries.filter(function (entry) { return !removedIds[entry.id]; });
+  }
   function notifyQueue() {
-    if (queueListener) queueListener(queue.slice(), queueIndex);
+    refreshQueueState();
+    if (queueListener) queueListener(pendingQueue.map(function (entry) { return entry.track; }), -1);
   }
 
   function notifyPlayback() {
@@ -689,90 +791,134 @@
   function play(track, api, compatibilityStream) {
     if (playbackLocked || !api) return;
     currentApi = api;
-    queue = [track];
-    queueIndex = 0;
-    shuffleBaseQueue = shuffle ? queue.slice() : null;
+    originalQueue = makeQueueEntries([track]);
+    currentQueueEntry = originalQueue[0];
+    pendingQueue = [];
+    previousQueueEntries = [];
+    playedQueueEntries = [currentQueueEntry];
+    removedQueueEntries = [];
     notifyQueue();
     startTrack(track, compatibilityStream);
   }
 
-  function shuffleUpcoming() {
-    if (!shuffle || queueIndex < 0) return;
-    var upcoming = queue.slice(queueIndex + 1);
-    for (var i = upcoming.length - 1; i > 0; i--) {
-      var randomIndex = Math.floor(Math.random() * (i + 1));
-      var value = upcoming[i];
-      upcoming[i] = upcoming[randomIndex];
-      upcoming[randomIndex] = value;
-    }
-    queue = queue.slice(0, queueIndex + 1).concat(upcoming);
-  }
-
-  function playQueue(tracks, api, startIndex) {
+  function playQueue(tracks, api, startIndex, shuffleFromBeginning) {
     if (playbackLocked || !api) return;
     currentApi = api;
-    queue = (tracks || []).slice();
-    if (!queue.length) {
-      queueIndex = -1;
-      shuffleBaseQueue = null;
+    originalQueue = makeQueueEntries(tracks);
+    if (!originalQueue.length) {
+      currentQueueEntry = null;
+      pendingQueue = [];
+      previousQueueEntries = [];
+      playedQueueEntries = [];
+      removedQueueEntries = [];
       notifyQueue();
       return;
     }
-    queueIndex = Math.max(0, Math.min(Math.floor(Number(startIndex) || 0), queue.length - 1));
-    shuffleBaseQueue = shuffle ? queue.slice() : null;
-    shuffleUpcoming();
+
+    var requestedIndex = Math.max(0,
+      Math.min(Math.floor(Number(startIndex) || 0), originalQueue.length - 1));
+    var randomizedStart = Boolean(shuffleFromBeginning && shuffle);
+    if (randomizedStart) {
+      var firstRun = shuffleEntries(originalQueue);
+      currentQueueEntry = firstRun[0];
+      pendingQueue = firstRun.slice(1);
+      previousQueueEntries = [];
+    } else {
+      currentQueueEntry = originalQueue[requestedIndex];
+      previousQueueEntries = (shuffle || repeat === 'all') ? [] : originalQueue.slice(0, requestedIndex);
+      pendingQueue = [];
+    }
+    playedQueueEntries = [currentQueueEntry];
+    removedQueueEntries = [];
+    if (!randomizedStart) {
+      pendingQueue = shuffle ? shuffleEntries(originalQueue.filter(function (entry) {
+        return entry.id !== currentQueueEntry.id;
+      })) : pendingInCollectionOrder();
+    }
     notifyQueue();
-    startTrack(queue[queueIndex]);
+    startTrack(currentQueueEntry.track);
+  }
+
+  function playShuffledQueue(tracks, api) {
+    if (playbackLocked || !api) return;
+    shuffle = true;
+    setShuffleButton(true);
+    playQueue(tracks, api, 0, true);
   }
 
   function next(manual) {
     if (playbackLocked) return;
-    if (!queue.length) return;
-    if (repeat === 'one' && !manual && currentTrack) {
-      startTrack(currentTrack);
+    if (repeat === 'one' && !manual && currentQueueEntry) {
+      startTrack(currentQueueEntry.track);
       return;
     }
-    var nextIndex;
-    if (queueIndex + 1 < queue.length) {
-      nextIndex = queueIndex + 1;
-    } else if (repeat === 'all') {
-      nextIndex = 0;
-    } else {
-      // «Siguiente» en la última: se detiene lo que suena, no solo el botón.
-      pausePlayback();
-      setMessage('Reproducción finalizada');
+    if (pendingQueue.length) {
+      if (currentQueueEntry) previousQueueEntries.push(currentQueueEntry);
+      currentQueueEntry = pendingQueue.shift();
+      rememberPlayed(currentQueueEntry);
+      notifyQueue();
+      startTrack(currentQueueEntry.track);
       return;
     }
-    queueIndex = nextIndex;
-    notifyQueue();
-    startTrack(queue[queueIndex]);
+    if (repeat === 'all') {
+      var cycle = repeatCycleEntries();
+      if (cycle.length) {
+        currentQueueEntry = cycle[0];
+        pendingQueue = cycle.slice(1);
+        previousQueueEntries = [];
+        playedQueueEntries = [currentQueueEntry];
+        notifyQueue();
+        startTrack(currentQueueEntry.track);
+        return;
+      }
+    }
+    pausePlayback();
+    setMessage('Reproducción finalizada');
   }
 
   function previous() {
     if (playbackLocked) return;
-    if (!queue.length) return;
     if (positionSeconds > 3) {
       seek(0);
       return;
     }
-    if (queueIndex > 0) {
-      queueIndex -= 1;
-    } else if (repeat === 'all' && queue.length) {
-      queueIndex = queue.length - 1;
-    } else {
-      seek(0);
+    if (previousQueueEntries.length) {
+      var previousEntry = previousQueueEntries.pop();
+      if (currentQueueEntry) pendingQueue.unshift(currentQueueEntry);
+      currentQueueEntry = previousEntry;
+      rememberPlayed(currentQueueEntry);
+      notifyQueue();
+      startTrack(currentQueueEntry.track);
       return;
     }
-    notifyQueue();
-    startTrack(queue[queueIndex]);
+    if (repeat === 'all' && currentQueueEntry) {
+      var cycle = repeatCycleEntries();
+      if (cycle.length > 1) {
+        currentQueueEntry = cycle[cycle.length - 1];
+        pendingQueue = cycle.slice(0, -1);
+        previousQueueEntries = [];
+        playedQueueEntries = [currentQueueEntry];
+        notifyQueue();
+        startTrack(currentQueueEntry.track);
+        return;
+      }
+    }
+    if (!currentQueueEntry) {
+      if (pendingQueue.length) {
+        pendingQueue.unshift(pendingQueue.pop());
+        notifyQueue();
+      }
+      return;
+    }
+    seek(0);
   }
 
   function finishTrack() {
-    if (repeat === 'one') {
-      startTrack(currentTrack);
+    if (repeat === 'one' && currentQueueEntry) {
+      startTrack(currentQueueEntry.track);
       return;
     }
-    if (queueIndex + 1 < queue.length || repeat === 'all') {
+    if (pendingQueue.length || repeat === 'all') {
       next(false);
       return;
     }
@@ -783,61 +929,28 @@
 
   function addToQueue(track) {
     if (playbackLocked) return;
-    queue.push(track);
-    if (shuffleBaseQueue) shuffleBaseQueue.push(track);
+    pendingQueue.push({ id: ++queueEntryId, track: track, sourceIndex: null });
     notifyQueue();
   }
 
   function insertNext(track) {
     if (playbackLocked || !track) return;
-    var index = queueIndex < 0 ? 0 : queueIndex + 1;
-    var previous = queue[index - 1];
-    queue.splice(index, 0, track);
-    if (shuffleBaseQueue) shuffleBaseQueue.splice(shuffleBaseQueue.indexOf(previous) + 1, 0, track);
+    pendingQueue.unshift({ id: ++queueEntryId, track: track, sourceIndex: null });
     notifyQueue();
   }
 
   function removeFromQueue(index) {
-    if (playbackLocked) return;
-    if (index < 0 || index >= queue.length) return;
-    var removedTrack = queue[index];
-    var occurrence = queue.slice(0, index + 1).filter(function (item) {
-      return item === removedTrack;
-    }).length - 1;
-    queue.splice(index, 1);
-    if (shuffleBaseQueue) {
-      var baseOccurrence = -1;
-      for (var baseIndex = 0; baseIndex < shuffleBaseQueue.length; baseIndex += 1) {
-        if (shuffleBaseQueue[baseIndex] !== removedTrack) continue;
-        baseOccurrence += 1;
-        if (baseOccurrence === occurrence) {
-          shuffleBaseQueue.splice(baseIndex, 1);
-          break;
-        }
-      }
-    }
-    if (index < queueIndex) queueIndex -= 1;
-    else if (index === queueIndex) {
-      if (!queue.length) {
-        stop();
-        return;
-      }
-      queueIndex = Math.min(index, queue.length - 1);
-      // Si estaba en pausa, la siguiente queda cargada sin sonar.
-      startTrack(queue[queueIndex], false, null, !wantsPlay || (started && audio.paused));
-    }
+    if (playbackLocked || index < 0 || index >= pendingQueue.length) return;
+    var removedEntry = pendingQueue.splice(index, 1)[0];
+    if (removedEntry.sourceIndex !== null) removedQueueEntries.push(removedEntry);
     notifyQueue();
   }
 
   function moveInQueue(from, to) {
-    if (playbackLocked) return;
-    if (from < 0 || from >= queue.length || to < 0 || to >= queue.length || from === to) return;
-    var moved = queue.splice(from, 1)[0];
-    queue.splice(to, 0, moved);
-    if (from === queueIndex) queueIndex = to;
-    else if (from < queueIndex && to >= queueIndex) queueIndex -= 1;
-    else if (from > queueIndex && to <= queueIndex) queueIndex += 1;
-    if (shuffleBaseQueue) shuffleBaseQueue = queue.slice();
+    if (playbackLocked || from < 0 || from >= pendingQueue.length ||
+        to < 0 || to >= pendingQueue.length || from === to) return;
+    var moved = pendingQueue.splice(from, 1)[0];
+    pendingQueue.splice(to, 0, moved);
     notifyQueue();
   }
 
@@ -847,46 +960,39 @@
     if (nextShuffle !== shuffle) {
       shuffle = nextShuffle;
       if (shuffle) {
-        shuffleBaseQueue = queue.length ? queue.slice() : null;
-        shuffleUpcoming();
-      } else if (shuffleBaseQueue && queueIndex >= 0) {
-        var current = queue[queueIndex];
-        var currentOccurrence = queue.slice(0, queueIndex + 1).filter(function (item) {
-          return item === current;
-        }).length - 1;
-        var remaining = queue.slice();
-        var restoredQueue = [];
-        shuffleBaseQueue.forEach(function (item) {
-          var index = remaining.indexOf(item);
-          if (index < 0) return;
-          restoredQueue.push(remaining.splice(index, 1)[0]);
-        });
-        queue = restoredQueue.concat(remaining);
-        queueIndex = -1;
-        var seenCurrent = -1;
-        for (var restoredIndex = 0; restoredIndex < queue.length; restoredIndex += 1) {
-          if (queue[restoredIndex] !== current) continue;
-          seenCurrent += 1;
-          if (seenCurrent === currentOccurrence) {
-            queueIndex = restoredIndex;
-            break;
-          }
-        }
-        shuffleBaseQueue = null;
+        var playedIds = queueEntryIds(playedQueueEntries);
+        previousQueueEntries = previousQueueEntries.filter(function (entry) { return playedIds[entry.id]; });
+        pendingQueue = shuffleEntries(collectPendingFromOriginal());
+      } else {
+        pendingQueue = pendingInCollectionOrder();
+        var played = queueEntryIds(playedQueueEntries);
+        previousQueueEntries = previousQueueEntries.filter(function (entry) { return played[entry.id]; });
       }
       notifyQueue();
     }
-    shuffleButton.classList.toggle('is-active', shuffle);
-    shuffleButton.setAttribute('aria-pressed', String(shuffle));
-    shuffleButton.setAttribute('aria-label', shuffle ? 'Desactivar aleatorio' : 'Activar aleatorio');
-    shuffleButton.setAttribute('title', shuffle ? 'Desactivar aleatorio' : 'Activar aleatorio');
+    setShuffleButton(shuffle);
+  }
+
+  function setShuffleButton(enabled) {
+    shuffleButton.classList[enabled ? 'add' : 'remove']('is-active');
+    shuffleButton.setAttribute('aria-pressed', String(enabled));
+    shuffleButton.setAttribute('aria-label', enabled ? 'Desactivar aleatorio' : 'Activar aleatorio');
+    shuffleButton.setAttribute('title', enabled ? 'Desactivar aleatorio' : 'Activar aleatorio');
   }
 
   function cycleRepeat() {
     if (playbackLocked) return;
     repeat = repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off';
+    if (!shuffle) {
+      pendingQueue = pendingInCollectionOrder();
+      notifyQueue();
+    }
+    paintRepeat();
+  }
+
+  function paintRepeat() {
     repeatOneMark.hidden = repeat !== 'one';
-    repeatButton.classList.toggle('is-active', repeat !== 'off');
+    repeatButton.classList[repeat !== 'off' ? 'add' : 'remove']('is-active');
     repeatButton.setAttribute('aria-pressed', String(repeat !== 'off'));
     repeatButton.setAttribute('aria-label', repeat === 'one' ? 'Repetir canción' :
       repeat === 'all' ? 'Repetir playlist' : 'Repetición desactivada');
@@ -1046,9 +1152,12 @@
   }
 
   function setSynchronizedQueue(tracks) {
-    queue = (tracks || []).slice();
-    queueIndex = -1;
-    shuffleBaseQueue = null;
+    originalQueue = makeQueueEntries(tracks);
+    currentQueueEntry = null;
+    pendingQueue = originalQueue.slice();
+    previousQueueEntries = [];
+    playedQueueEntries = [];
+    removedQueueEntries = [];
     notifyQueue();
   }
 
@@ -1061,18 +1170,22 @@
       isPlaying: Boolean(shouldPlay)
     };
     var synchronizedQueue = [track].concat(upcomingTracks || []);
+    function resetSynchronizedQueue() {
+      originalQueue = makeQueueEntries(synchronizedQueue);
+      currentQueueEntry = originalQueue[0];
+      pendingQueue = originalQueue.slice(1);
+      previousQueueEntries = [];
+      playedQueueEntries = [currentQueueEntry];
+      removedQueueEntries = [];
+    }
     if (!currentTrack || currentTrack.id !== track.id) {
-      queue = synchronizedQueue;
-      queueIndex = 0;
-      shuffleBaseQueue = null;
+      resetSynchronizedQueue();
       notifyQueue();
       startTrack(track, false, syncState);
       return;
     }
     if (upcomingTracks) {
-      queue = synchronizedQueue;
-      queueIndex = 0;
-      shuffleBaseQueue = null;
+      resetSynchronizedQueue();
       notifyQueue();
     }
     updateSyncRef(targetPositionSeconds, Boolean(shouldPlay));
@@ -1108,9 +1221,14 @@
     setPlayButton(false);
     activeSeekBar = null;
     positionSeconds = 0;
+    originalQueue = [];
+    currentQueueEntry = null;
+    pendingQueue = [];
+    previousQueueEntries = [];
+    playedQueueEntries = [];
+    removedQueueEntries = [];
     queue = [];
     queueIndex = -1;
-    shuffleBaseQueue = null;
     updateTrackDisplay({});
     currentLyrics = null;
     lyricsStatus = 'empty';
@@ -1220,6 +1338,7 @@
   root.SonarisKVPlayer = {
     play: play,
     playQueue: playQueue,
+    playShuffledQueue: playShuffledQueue,
     addToQueue: addToQueue,
     insertNext: insertNext,
     removeFromQueue: removeFromQueue,

@@ -3173,10 +3173,8 @@
   }
 
   function liftSong(row, track, quiet) {
-    var queue = SonarisKVPlayer.getQueue();
     var index = Number(row.getAttribute('data-queue-index'));
     if (SonarisKVPlayer.isPlaybackLocked()) return showToast('En Ritmo la cola la lleva el anfitrión');
-    if (index === queue.index) return showToast('La canción que suena no se puede mover');
     dropSong();
     liftedSong = { row: row, track: track, index: index };
     row.classList.add('is-lifted');
@@ -3189,19 +3187,19 @@
     if (!liftedSong || (direction !== 'up' && direction !== 'down')) return;
     var row = liftedSong.row;
     var other = direction === 'up' ? row.previousElementSibling : row.nextElementSibling;
-    var queue = SonarisKVPlayer.getQueue();
     if (!other || !other.classList.contains('queue-row')) return;
     var from = Number(row.getAttribute('data-queue-index'));
     var to = Number(other.getAttribute('data-queue-index'));
-    if (to === queue.index) return;
     movingQueueRow = true;
     SonarisKVPlayer.moveInQueue(from, to);
     movingQueueRow = false;
     row.parentNode.insertBefore(other, direction === 'up' ? row.nextSibling : row);
     row.setAttribute('data-queue-index', String(to));
     other.setAttribute('data-queue-index', String(from));
-    updateQueueButtons(row, queue.index, queue.tracks.length);
-    updateQueueButtons(other, queue.index, queue.tracks.length);
+    var queue = SonarisKVPlayer.getQueue();
+    var total = queue.tracks.length - (queue.index >= 0 ? 1 : 0);
+    updateQueueButtons(row, -1, total);
+    updateQueueButtons(other, -1, total);
     liftedSong.index = to;
     SonarisTv.focus(row.querySelector('.queue-song'));
   }
@@ -3273,6 +3271,8 @@
   // La cola solo se dibuja mientras está abierta: con cientos de canciones, rehacerla en
   // cada cambio de canción congelaba la TV.
   function renderQueue(tracks, currentIndex) {
+    var queueCount = document.getElementById('queue-count');
+    if (queueCount) queueCount.textContent = String(tracks.length);
     markPlayingRows();
     // Moviendo una canción las filas ya se recolocan solas.
     if (movingQueueRow) return;
@@ -3281,7 +3281,7 @@
     liftedSong = null;
     queueItems.textContent = '';
     if (document.getElementById('queue-panel').hidden) return;
-    // La cola empieza en la canción que suena; las anteriores siguen disponibles con "anterior".
+    // La vista recibe solo las canciones pendientes.
     var first = Math.max(0, currentIndex);
     var fragment = document.createDocumentFragment();
     for (var index = first; index < tracks.length; index += 1) {
@@ -3308,7 +3308,7 @@
 
   function drawOpenQueue() {
     var queue = SonarisKVPlayer.getQueue();
-    renderQueue(queue.tracks, queue.index);
+    renderQueue(queue.tracks.slice(queue.index + 1), -1);
     // El foco entra en la lista de canciones: así abajo recorre canciones, no botones.
     var first = !document.getElementById('queue-panel').hidden &&
       document.querySelector('#queue-items .queue-song');
