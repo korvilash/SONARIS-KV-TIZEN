@@ -144,7 +144,7 @@
     return pending[key];
   };
 
-  SubsonicApi.prototype.send = function (method, params) {
+  SubsonicApi.prototype.send = function (method, params, post) {
     var salt = this.makeSalt();
     var query = new URLSearchParams({
       u: this.username,
@@ -168,8 +168,13 @@
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { controller.abort(); }, 30000) : null;
     function done() { if (timer !== null) clearTimeout(timer); }
-    return this.fetch(this.serverUrl + '/rest/' + method + '.view?' + query.toString(),
-      controller ? { signal: controller.signal } : undefined)
+    var options = controller ? { signal: controller.signal } : {};
+    var url = this.serverUrl + '/rest/' + method + '.view';
+    if (post) {
+      options.method = 'POST';
+      options.body = query;
+    } else url += '?' + query.toString();
+    return this.fetch(url, options)
       .then(function (response) {
         if (!response.ok) {
           var httpError = new Error('El servidor respondió con HTTP ' + response.status);
@@ -328,6 +333,15 @@
   };
   SubsonicApi.prototype.getSong = function (id) {
     return this.request('getSong', { id: id }).then(function (r) { return r.song || null; });
+  };
+  // Un único formulario, también al sustituir: se mantienen el nombre y la descripción.
+  SubsonicApi.prototype.saveWrappedPlaylist = function (name, ids, playlistId) {
+    if (!ids || !ids.length) return Promise.reject(new Error('No hay canciones disponibles.'));
+    this.pending = Object.create(null);
+    if (playlistId) return this.send('createPlaylist', { playlistId: playlistId, songId: ids }, true);
+    return this.send('createPlaylist', {
+      name: name, comment: 'Creada desde Sonaris Wrapped', songId: ids
+    }, true);
   };
   SubsonicApi.prototype.createPlaylist = function (name, songIds, comment) {
     return this.request('createPlaylist', { name: name, comment: comment, songId: songIds || [] });
