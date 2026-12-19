@@ -304,3 +304,12 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
   outline: 4px solid white; color: #18110e; background: #ff883e;
 }
 .code-tv [role=status] { font-size: 3vh; }
+
+.code-tv .wave-toggle {
+  position: absolute; right: 6vw; bottom: 3vh; font-size: 2.5vh; background: #281e15; color: #fff1d9;
+}
+.code-tv .wave-toggle:focus { outline: 5px solid #ff733a; }
+.code-tv .code-body:not(:empty) + [role=status] {
+  position: absolute; right: 1vw; bottom: 1vh; max-width: 46vw;
+  color: #281e15; font-size: 1.8vh;
+}
