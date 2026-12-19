@@ -1,6 +1,6 @@
 {
   "name": "sonaris-kv-tizen",
-  "version": "0.1.87",
+  "version": "0.1.88",
   "private": true,
   "description": "Navidrome music client for Samsung Tizen TVs",
   "devDependencies": {

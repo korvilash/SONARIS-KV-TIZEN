@@ -296,3 +296,11 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
    necesita el alto exacto de cada fila: no entiende «auto 76px». */
 .library-items.is-list > .track-row { content-visibility: auto; contain-intrinsic-size: 76px; }
 #queue-items > .queue-row { content-visibility: auto; contain-intrinsic-size: 70px; }
+.code-tv { background: #100e0d; padding: 0; }
+.code-tv .code-box { max-width: none; }
+.code-tv canvas { max-width: 177.77vh; border-radius: 0; }
+.code-tv #code-close { position: absolute; bottom: 3vh; left: 3vw; font-size: 2.4vh; padding: .4vh 1.4vw; }
+.code-tv #code-close:focus, .app .track-row .code-track:focus {
+  outline: 4px solid white; color: #18110e; background: #ff883e;
+}
+.code-tv [role=status] { font-size: 3vh; }

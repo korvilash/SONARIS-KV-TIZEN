@@ -18,6 +18,7 @@
   var FOCUSABLE = 'button, input, textarea, select, summary, [tabindex="0"]';
   // En orden: la primera abierta es la que está encima.
   var OVERLAYS = [
+    ['code-layer', 'code-close'],
     ['playlist-delete-confirm', 'playlist-delete-cancel'],
     ['playlist-editor', 'playlist-editor-cancel'],
     ['playlist-picker', 'playlist-picker-close'],
