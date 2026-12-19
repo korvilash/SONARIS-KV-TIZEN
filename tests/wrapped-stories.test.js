@@ -76,7 +76,11 @@ test('on the TV every story opens with the remote and without timers', () => {
   let closed = false;
   Stories.open({ data: full, onClose: () => { closed = true; } });
   const press = (keyCode) => onKey({ keyCode, target: {}, stopPropagation() {}, preventDefault() {} });
-  Stories.buildSlides(full).forEach(() => {
+  Stories.buildSlides(full).forEach((slide, index, slides) => {
+    const bars = created.filter((element) => element.className.startsWith('wx-bar '));
+    assert.equal(bars.length, 1);
+    assert.equal(bars[0].children[0].style.transform, 'scaleX(1)');
+    assert.ok(created.some((element) => element.textContent === ' WRAPPED 2026 · ' + (index + 1) + '/' + slides.length));
     // Cada revelación es un botón: se pulsan los que van apareciendo.
     for (let i = 0; i < created.length; i += 1) {
       const button = created[i];
