@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('../js/wrapped-theme.js');
 const Stories = require('../js/wrapped-stories.js');
 
 const songs = (count) => Array.from({ length: count }, (_, i) => ({ track_id: 's' + i, title: 'T' + i, artist: 'A', listen_count: 30 - i }));
@@ -52,7 +53,7 @@ test('every musical status explains itself with its numbers', () => {
 
 function fakeElement() {
   const element = {
-    children: [], style: { setProperty() {}, removeProperty() {} }, textContent: '', className: '', buttons: [],
+    children: [], style: { setProperty() {}, getPropertyValue() { return ''; }, removeProperty() {} }, textContent: '', className: '', buttons: [],
     classList: { add() {}, remove() {}, toggle() {} },
     setAttribute() {}, removeAttribute() {}, addEventListener(type, run) { if (type === 'click') this.run = run; },
     focus() {}, click() { if (this.run) this.run({ stopPropagation() {} }); },
@@ -69,6 +70,7 @@ test('on the TV every story opens with the remote and without timers', () => {
   global.tizen = {};
   global.document = {
     body: fakeElement(), activeElement: null, getElementById: () => null, querySelector: () => null,
+    createTextNode: fakeElement,
     createElement: () => { const element = fakeElement(); created.push(element); return element; }
   };
   global.addEventListener = (name, handler) => { if (name === 'keydown') onKey = handler; };
