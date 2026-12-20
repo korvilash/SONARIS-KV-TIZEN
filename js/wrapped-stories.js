@@ -63,7 +63,7 @@
     }
     if (songs.length) {
       slides.push({ type: 'topsongs', items: songs.slice(0, 20) });
-      slides.push({ type: 'playlist', items: songs.slice(0, 20) });
+      if (!data.preview) slides.push({ type: 'playlist', items: songs.slice(0, 20) });
     }
     if (albums.length) {
       slides.push({ type: 'crate', items: albums.slice(0, 3) });
@@ -290,7 +290,7 @@
       return button;
     }
 
-    var shareButton = root.SonarisWrappedCard && !tv ? control('Compartir esta historia', '', shareStory) : null;
+    var shareButton = !data.preview && root.SonarisWrappedCard && !tv ? control('Compartir esta historia', '', shareStory) : null;
     if (shareButton) {
       shareButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
         '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ' +
@@ -1401,7 +1401,9 @@
         add(half, 'p', 'wx-summary-label', figure[0]);
         add(half, 'strong', '', figure[1]);
       });
-      if (!Card || tv) {
+      if (data.preview) {
+        text(page, 'wx-hint', 'Vista previa privada · Solo tú puedes verla.', 1);
+      } else if (!Card || tv) {
         text(page, 'wx-hint', 'Para guardar o compartir la imagen, abre tu Wrapped en el móvil o el ordenador.', 1);
       } else {
         var shapes = add(page, 'div', 'wx-actions');
