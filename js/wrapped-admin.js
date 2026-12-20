@@ -2,15 +2,18 @@
 (function (root) {
   'use strict';
 
-  function day(value) {
-    return new Date(value).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+  function instant(value) {
+    var iso = new Date(value).toISOString();
+    return iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) + ' ' + iso.slice(11, 19) + ' UTC';
   }
 
   function period(edition) {
-    var from = 'Cuenta desde el ' + day(edition.from);
+    var from = (edition.scheduled ? 'Descanso hasta el ' : 'Inicio el ') + instant(edition.from);
     if (!edition.to) return from + '. Abierto hasta que cierres el recuento.';
-    if (edition.closed) return from + ' hasta el ' + day(edition.to) + '. Recuento cerrado.';
-    return from + '. Deja de contar el ' + day(edition.to) + '.';
+    var end = new Date(edition.to).toISOString() === edition.year + '-11-29T00:00:00.000Z'
+      ? '28 de noviembre de ' + edition.year + ' incluido (UTC)'
+      : instant(edition.to) + ' (instante excluido)';
+    return from + '. ' + (edition.closed ? 'Recuento cerrado' : 'Fin') + ' · ' + end + '.';
   }
 
   var LAST_YEAR = 9998;
@@ -20,6 +23,7 @@
     var latest = editions[editions.length - 1];
     var list = [{
       label: edition.unlocked ? 'Volver a bloquear para todos' : 'Desbloquear Wrapped para todos',
+      confirm: !edition.unlocked && !edition.closed && edition.published !== undefined,
       payload: { year: edition.year, unlocked: !edition.unlocked }
     }];
     // Ya lo han visto: pasar a la espera del siguiente, que empieza a contar.
@@ -29,8 +33,12 @@
       list.push({ label: 'Finalizar Wrapped ' + edition.year, confirm: true,
         payload: { action: 'finish', year: edition.year } });
     }
+    if (edition.scheduled) {
+      return latest.can_undo && edition === latest ? [{ label: 'Deshacer Wrapped ' + latest.year,
+        confirm: true, payload: { action: 'delete', year: latest.year } }] : [];
+    }
     if (edition.year !== latest.year) return list;
-    list.push(latest.closed
+    if (!latest.closed || !(latest.published || latest.unlocked)) list.push(latest.closed
       ? { label: 'Reabrir el recuento de ' + latest.year, payload: { action: 'reopen', year: latest.year } }
       : { label: 'Cerrar el recuento de ' + latest.year, confirm: true,
         payload: { action: 'close', year: latest.year } });
@@ -39,7 +47,7 @@
       list.push({ label: 'Crear Wrapped ' + (latest.year + 1), confirm: true,
         payload: { action: 'create', year: latest.year + 1 } });
     }
-    if (editions.length > 1) {
+    if (editions.length > 1 && latest.can_undo !== false) {
       list.push({ label: 'Deshacer Wrapped ' + latest.year, confirm: true,
         payload: { action: 'delete', year: latest.year } });
     }
@@ -66,6 +74,88 @@
     });
     row.appendChild(element);
     box.appendChild(row);
+    return box;
+  }
+
+  function schedule(edition, node, run) {
+    var year = edition.year + 1;
+    var plan = edition.next_start;
+    var box = node('div', 'wrapped-admin-teaser');
+    box.appendChild(node('h3', '', 'Inicio del Wrapped ' + year));
+    var summary = node('p', 'wrapped-admin-period');
+    summary.setAttribute('aria-live', 'polite');
+    box.appendChild(summary);
+    var row = node('div', 'wrapped-admin-actions');
+    var days = node('input', '');
+    days.type = 'number';
+    days.min = '0';
+    days.step = '1';
+    days.style.width = '6em';
+    var date = node('input', '');
+    date.type = 'text';
+    date.placeholder = 'AAAAMMDD';
+    date.maxLength = 10;
+    date.style.width = '9em';
+    function field(label, input) {
+      var wrap = node('label', 'wrapped-admin-date', label);
+      wrap.appendChild(input);
+      row.appendChild(wrap);
+    }
+    function preview() {
+      var count = Number(days.value);
+      var start = date.value ? new Date(date.value + 'T00:00:00Z') : null;
+      var valid = start ? !isNaN(start.getTime()) && start.toISOString().slice(0, 10) === date.value :
+        days.value !== '' && count >= 0 && count % 1 === 0;
+      if (!start && edition.to && valid) start = new Date(Date.parse(edition.to) + count * 86400000);
+      if (start && !(start < new Date(year + '-11-29T00:00:00Z') &&
+          (!edition.to || start >= new Date(edition.to)))) valid = false;
+      save.disabled = !valid;
+      var changed = plan.at ? date.value !== plan.at.slice(0, 10) : date.value || count !== plan.days;
+      summary.textContent = valid ? (changed ? 'Sin guardar · ' : 'Configurado · ') + (date.value ? 'Fecha fija' : count ? count + ' días desde el cierre' :
+        'Sin descanso') + (start ? ' · Inicio previsto el ' + instant(start) : '') +
+        '. Fin el 28 de noviembre de ' + year + ' incluido (UTC).' :
+        'Elige un inicio desde el cierre anterior hasta el 28 de noviembre de ' + year + ' (UTC).';
+    }
+    [0, 1, 3, 7, 14, 30].forEach(function (count) {
+      var button = node('button', 'secondary-button', count ? count + (count === 1 ? ' día' : ' días') : 'Sin descanso');
+      button.type = 'button';
+      button.addEventListener('click', function () {
+        days.value = String(count);
+        date.value = '';
+        preview();
+      });
+      row.appendChild(button);
+    });
+    box.appendChild(row);
+    row = node('div', 'wrapped-admin-actions');
+    field('Días', days);
+    field('Fecha UTC (AAAAMMDD)', date);
+    days.addEventListener('input', function () { date.value = ''; preview(); });
+    date.addEventListener('input', function () {
+      // Con el mando se puede escribir solo el teclado numérico.
+      if (/^[0-9]{8}$/.test(date.value)) {
+        date.value = date.value.slice(0, 4) + '-' + date.value.slice(4, 6) + '-' + date.value.slice(6);
+      }
+      days.value = '';
+      preview();
+    });
+    var save = node('button', 'secondary-button', 'Guardar inicio');
+    save.type = 'button';
+    save.addEventListener('click', function () {
+      if (save.disabled) return;
+      var change = { action: 'schedule', year: edition.year };
+      if (date.value) change.at = date.value + 'T00:00:00Z';
+      else change.days = Number(days.value);
+      save.disabled = true;
+      run(change).catch(preview);
+    });
+    row.appendChild(save);
+    box.appendChild(row);
+    date.value = plan.at ? plan.at.slice(0, 10) : '';
+    days.value = plan.at ? '' : String(plan.days);
+    preview();
+    box.appendChild(node('p', 'wrapped-admin-period',
+      'Guarda el inicio antes de pasar al siguiente año. Las escuchas del descanso se conservan en el historial y las estadísticas generales.'));
     return box;
   }
 
@@ -100,9 +190,19 @@
     });
     box.appendChild(buttons);
     var latest = editions[editions.length - 1];
-    if (edition === latest && latest.year < LAST_YEAR) {
+    if (latest.published === undefined) {
       box.appendChild(node('p', 'wrapped-admin-period',
-        'Crear el Wrapped ' + (latest.year + 1) + ' cierra en ese momento el recuento de ' + latest.year + '.'));
+        'Actualiza Sonaris Listen para cerrar al desbloquear y programar descansos.'));
+    } else {
+      if (!edition.closed && !edition.unlocked && !edition.scheduled) {
+        box.appendChild(node('p', 'wrapped-admin-period',
+          'Desbloquear cierra el recuento. Las escuchas anteriores sincronizadas después seguirán contando.'));
+      }
+      if (edition === latest && latest.next_start) {
+        box.appendChild(schedule(latest, node, run));
+        if (!latest.closed && !latest.scheduled) box.appendChild(node('p', 'wrapped-admin-period',
+          'Crear la siguiente edición ahora adelanta el cierre. Los días de descanso se cuentan desde ese momento.'));
+      }
     }
     if (!latest.unlocked && editions.length > 1) box.appendChild(teaser(latest, editions[editions.length - 2], node, run));
     return box;

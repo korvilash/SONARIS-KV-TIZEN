@@ -71,7 +71,7 @@
     var SonarisListen = root.SonarisListen;
     var listenPeriod = 'this_month';
     var listenRequestGeneration = 0;
-    // null = la app elige: el último Wrapped abierto.
+    // La selección manual dura solo mientras se navega entre años.
     var wrappedYear = null;
     var wrappedRequestGeneration = 0;
     // Cuenta creada con una invitación cuyo token aún no se pudo verificar.
@@ -714,7 +714,10 @@
 
     return {
       loadListen: loadListen,
-      loadWrapped: loadWrapped,
+      loadWrapped: function (generation, state) {
+        wrappedYear = null;
+        return loadWrapped(generation, state);
+      },
       reset: function () { pendingInvite = null; }
     };
   }
