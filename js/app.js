@@ -1401,32 +1401,6 @@
     open.appendChild(summary);
     open.addEventListener('click', function () { openPlaylist(playlist.id); });
     card.appendChild(open);
-    var actions = document.createElement('div');
-    actions.className = 'playlist-card-actions';
-    function addAction(className, icon, label, run) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = className;
-      setIcon(button, icon);
-      button.title = label;
-      button.setAttribute('aria-label', label + ' ' + (playlist.name || 'playlist'));
-      button.addEventListener('click', run);
-      actions.appendChild(button);
-      return button;
-    }
-    var play = addAction('playlist-quick playlist-quick-play', 'play', 'Reproducir', function () {
-      var generation = navigationGeneration;
-      play.disabled = true;
-      api.getPlaylist(playlist.id).then(function (full) {
-        var tracks = [].concat(full.entry || full.song || []);
-        // Si ya se cambió de vista, no arrancar música por sorpresa.
-        if (generation === navigationGeneration && tracks.length) queueTracksOrSuggest(tracks, 0, false);
-      }).catch(function (error) {
-        showToast('No se pudo reproducir la playlist: ' + error.message);
-      }).then(function () { play.disabled = false; });
-    });
-    play.disabled = !playlist.songCount;
-    card.appendChild(actions);
     contentTarget(target).appendChild(card);
   }
 

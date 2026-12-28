@@ -23,7 +23,6 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 .carousel-controls { display: none !important; }
 .home-row { scrollbar-width: none; }
 .home-row::-webkit-scrollbar { display: none; }
-.playlist-card-actions { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
 
 /* Margen de seguridad para pantallas que recortan los bordes. */
 .app { padding-left: max(24px, 2vw); padding-right: max(24px, 2vw); }
