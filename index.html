@@ -7,8 +7,8 @@
   <title>Sonaris-KV</title>
   <link rel="stylesheet" href="styles.css?v=101">
   <link rel="stylesheet" href="wrapped-show.css?v=16">
-  <link rel="stylesheet" href="tv.css?v=13">
-  <script src="js/boot.js?v=1"></script>
+  <link rel="stylesheet" href="tv.css?v=14">
+  <script src="js/boot.js?v=2"></script>
 </head>
 <body>
   <div class="boot-splash" role="status">
@@ -72,14 +72,14 @@
           <span class="remember-session-switch" aria-hidden="true"><span></span></span>
           <span class="remember-session-copy">
             <span>Guardar credenciales</span>
-            <small>Guarda servidor, usuario y contraseña en esta TV y entra sola</small>
+            <small>Guarda servidor, usuario y contraseña en esta TV para elegir tu cuenta al entrar</small>
           </span>
         </button>
         <button class="primary-button" type="submit">Conectar
           <img class="submit-icon" src="assets/icons/arrow-right.svg?v=3" alt="" aria-hidden="true">
         </button>
+        <button id="accounts-choose" type="button" hidden>Volver a las cuentas</button>
         <p id="connect-error" class="error-message" aria-live="polite"></p>
-        <button class="social-action phone-open" type="button" data-phone-open>Conectar móvil</button>
       </form>
       <section id="social-profile-setup" class="social-profile-setup" aria-labelledby="social-profile-title" hidden>
         <p class="ritmo-eyebrow">PERFIL SONARIS-KV</p>
@@ -107,6 +107,10 @@
         <input id="search-query" type="search" placeholder="Buscar canciones, álbumes o artistas">
         <button type="submit">Buscar</button>
       </form>
+      <div id="account-bar">
+        <span id="tv-connect"></span>
+        <button id="accounts-open" type="button">Cuentas</button>
+      </div>
       <button id="disconnect-button" class="nav-disconnect" type="button">
         <img src="assets/icons/disconnect.svg?v=3" alt="" aria-hidden="true">
         <span>Desconectar</span>
@@ -125,10 +129,6 @@
         <button class="tab" data-section="now-playing">
           <img class="tab-icon" src="assets/icons/now-playing.svg?v=3" alt="" aria-hidden="true">
           Canción actual
-        </button>
-        <button class="phone-open phone-open-nav" type="button" data-phone-open>
-          <img class="tab-icon" src="assets/icons/listen.svg?v=3" alt="" aria-hidden="true">
-          Conectar móvil
         </button>
       </nav>
       <div class="library-content">
@@ -270,63 +270,21 @@
       <p id="playlist-delete-error" role="status"></p>
     </div>
   </section>
-  <section id="phone-mode" class="phone-mode is-idle" aria-label="Conectar móvil" hidden>
-    <header class="phone-header">
-      <p class="phone-brand">SONARIS-KV</p>
-      <p id="phone-status" class="phone-chip" role="status"></p>
-      <button id="phone-exit" type="button">Salir</button>
-    </header>
-
-    <div class="phone-wait">
-      <div class="phone-radar" aria-hidden="true">
-        <span></span><span></span><span></span>
-        <img src="assets/sonaris-logo.png" alt="">
-      </div>
-      <h2>Pon música en el móvil</h2>
-      <p id="phone-wait-status" role="status"></p>
-      <ol class="phone-steps">
-        <li><b>1</b>El móvil y la TV en la misma Wi-Fi</li>
-        <li><b>2</b>Abre Sonaris KV en el móvil</li>
-        <li><b>3</b>Entra en Más → Tele</li>
-      </ol>
-      <div class="phone-equalizer" aria-hidden="true">
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-      </div>
+  <section id="accounts" role="dialog" aria-modal="true" aria-labelledby="account-title" hidden>
+    <div class="account-box">
+      <small>SONARIS · TV</small>
+      <h1 id="account-title"></h1>
+      <p id="account-note" role="status"></p>
+      <div id="account-actions"></div>
+      <button id="accounts-back" type="button">Volver</button>
     </div>
-
-    <section id="phone-scene" class="now-playing-scene" aria-label="Canción actual y letras sincronizadas">
-      <div class="now-playing-track-panel">
-        <div class="now-playing-art"><img id="phone-cover" class="now-playing-cover" alt="" hidden></div>
-        <div class="now-playing-info">
-          <h2 id="phone-title" class="now-playing-title"></h2>
-          <p id="phone-album" class="now-playing-album"></p>
-          <p id="phone-artist" class="now-playing-artist"></p>
-        </div>
-      </div>
-      <section class="now-playing-lyrics-panel" aria-label="Letras sincronizadas">
-        <div class="now-playing-lyrics-header">
-          <h2>Letras</h2>
-          <span id="phone-lyrics-status" class="now-playing-lyrics-status"></span>
-        </div>
-        <div id="phone-lyrics" class="now-playing-lyrics" aria-live="off"></div>
-        <p id="phone-lyrics-message" class="now-playing-lyrics-message" role="status"></p>
-      </section>
-    </section>
-
-    <div class="phone-progress">
-      <span id="phone-playing" class="phone-playing" aria-hidden="true"></span>
-      <span id="phone-elapsed">0:00</span>
-      <div class="phone-progress-bar"><div id="phone-progress-fill"></div></div>
-      <span id="phone-duration">0:00</span>
-    </div>
-    <audio id="phone-audio" preload="auto"></audio>
   </section>
   <script src="$WEBAPIS/webapis/webapis.js"></script>
   <script src="js/login-storage.js?v=1"></script>
   <script src="js/subsonic-api.js?v=12"></script>
   <script src="js/lyrics.js?v=4"></script>
-  <script src="js/listen.js?v=18"></script>
-  <script src="js/player.js?v=27"></script>
+  <script src="js/listen.js?v=20"></script>
+  <script src="js/player.js?v=28"></script>
   <script src="js/ritmo.js?v=10"></script>
   <script src="js/social.js?v=4"></script>
   <script src="js/wrapped-theme.js?v=1"></script>
@@ -343,9 +301,10 @@
   <script src="js/code-ticket.js?v=2"></script>
   <script src="js/code-view.js?v=2"></script>
   <script src="js/sha256.js?v=1"></script>
-  <script src="js/app.js?v=95"></script>
+  <script src="js/accounts.js?v=1"></script>
+  <script src="js/connect.js?v=1"></script>
+  <script src="js/app.js?v=96"></script>
   <script src="js/tabs-reveal.js?v=1"></script>
-  <script src="js/phone-mode.js?v=2"></script>
-  <script src="js/tv-nav.js?v=9"></script>
+  <script src="js/tv-nav.js?v=10"></script>
 </body>
 </html>

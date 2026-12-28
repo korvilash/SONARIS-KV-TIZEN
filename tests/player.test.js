@@ -139,6 +139,7 @@ function createPlayer(lyricsService, localStorage, probe) {
   };
   const result = {
     player: context.SonarisKVPlayer,
+    api, context,
     media,
     streamRequests,
     scrobbles,
@@ -1037,4 +1038,64 @@ test('a short song can scrobble on Navidrome before it qualifies on Listen', () 
   assert.equal(f.listenSubmissions.length, 0);
   f.tick(30);
   assert.equal(f.listenSubmissions[0].listened_seconds, 30);
+});
+
+test('Connect: el receptor reproduce la cola sin más órdenes y conserva el evento al transferir', async () => {
+  const tv = createPlayer();
+  const { player, api, context } = tv;
+  const calls = [];
+  let deliver;
+  context.window = context;
+  context.SonarisListen.connectSession = () => () => true;
+  context.SonarisListen.isConfigured = () => true;
+  context.SonarisListen.connect = request => {
+    calls.push(request);
+    return new Promise(resolve => { deliver = resolve; });
+  };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../js/connect.js'), 'utf8'), context);
+  context.SonarisTVConnect.start(api, {});
+  assert.equal(calls[0].platform, 'Tizen');
+  const tracks = ['a', 'b', 'c'].map(id => ({ id, title: id, duration: 120, url: 'https://ignore.invalid' }));
+  deliver({ commands: [{ action: 'queue', data: JSON.stringify({ tracks, index: 0, key: 'q' }) }], previewOffset: 0 });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(player.getCurrentTrack().id, 'a');
+  assert.equal(player.getCurrentTrack().url, undefined);
+  tv.tick(1);
+  tv.advanceTimers(250);
+  assert.equal(calls[1].ack, 'q');
+  assert.deepEqual(JSON.parse(calls[1].preview.rows).map(row => row.title), ['b', 'c']);
+  deliver({ commands: [{ action: 'volume', position: 48 }, { action: 'pause', event: 'stale' },
+    { action: 'edit', data: JSON.stringify({ key: 'edit', kind: 'prepend', track: {id:'x', duration:120} }) }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(player.connectVolume(), 48);
+  assert.equal(player.getPlaybackState().isPlaying, true);
+  assert.equal(player.getCurrentTrack().id, 'a');
+  assert.equal(player.editQueue({kind:'remove', index:0, revision:calls[1].revision}, api), false);
+  for (let i=2; i<=40; i++) tv.tick(i);
+  const snapshot = player.connectSnapshot();
+  const dest = createPlayer();
+  assert.equal(dest.player.connectStart(snapshot, dest.api, 40, true), true);
+  assert.equal(dest.player.connectEvent(), player.connectEvent());
+  assert.deepEqual(Array.from(dest.player.getQueue().tracks, t=>t.id), ['a','x','b','c']);
+  tv.media.finish();
+  assert.equal(player.getCurrentTrack().id, 'x');
+  tv.media.finish();
+  assert.equal(player.getCurrentTrack().id, 'b');
+  assert.equal(tv.listenSubmissions[0].event_id, snapshot.event);
+  context.SonarisTVConnect.stop();
+});
+
+test('Stop de Connect ignora las órdenes de una cuenta anterior aún en vuelo', async () => {
+  const {context, api, player} = createPlayer();
+  context.window = context;
+  context.SonarisListen.connectSession = () => () => true;
+  context.SonarisListen.isConfigured = () => true;
+  let deliver;
+  context.SonarisListen.connect = () => new Promise(resolve => { deliver = resolve; });
+  vm.runInNewContext(fs.readFileSync(require.resolve('../js/connect.js'), 'utf8'), context);
+  context.SonarisTVConnect.start(api, {});
+  context.SonarisTVConnect.stop();
+  deliver({commands:[{action:'queue',data:JSON.stringify({tracks:[{id:'a'}],index:0})}]});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(player.getCurrentTrack(), null);
 });

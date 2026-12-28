@@ -60,17 +60,11 @@ define antes `TIZEN_SECURITY_PROFILE` (y `TIZEN_CLI` si `tizen` no está en el `
 En las historias del Wrapped, izquierda/derecha cambian de historia, arriba/abajo eligen
 respuesta o botón, y Atrás cierra.
 
-## Conectar móvil
+## Sonaris Connect y cuentas
 
-Pulsa **Conectar móvil** (en el inicio de sesión o en el menú; no hace falta iniciar sesión) y, en la app de
-[Sonaris KV para Android](https://github.com/korvilash/SONARIS-KV-ANDROID) conectada a la misma Wi-Fi,
-**Más → Tele**. La música que pongas en el móvil suena en la TV, que solo muestra la canción actual y su letra.
+Elige Tizen en Connect desde otro dispositivo con la misma cuenta de Listen. La TV descarga la música y las letras y avanza por su cola de forma autónoma. Requiere Listen actualizado.
 
-- La TV usa la cuenta del móvil, no la que tenga puesta, y no registra nada: las escuchas de Listen y las de
-  Navidrome se apuntan solo en el móvil.
-- La TV tiene que poder abrir la misma dirección de Navidrome que usa el móvil.
-- Los botones de reproducción del mando mandan sobre el móvil. Atrás sale.
-- Si se conecta un segundo móvil, pasa a mandar ese.
+En Inicio, abre Cuentas para añadir otra cuenta del mismo servidor, cambiar o proteger el acceso con cuatro cifras. Con varias cuentas se pregunta al arrancar. El PIN es un bloqueo local para el mando. Guardar credenciales conserva la contraseña en el almacenamiento local de la TV, accesible a quien tenga acceso técnico al dispositivo.
 
 ## Secciones y búsquedas
 

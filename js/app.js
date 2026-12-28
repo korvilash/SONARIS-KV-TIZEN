@@ -443,6 +443,13 @@
     connectForm.hidden = false;
     connectView.hidden = true;
     libraryView.hidden = false;
+    TVAccounts.connected(api, function () {
+      var jobs = [];
+      if (ritmo) jobs.push(ritmo.close().catch(function () {}));
+      if (social) jobs.push(social.close().catch(function () {}));
+      return Promise.all(jobs);
+    });
+    SonarisTVConnect.start(api, document.getElementById('tv-connect'));
     appShell.classList.remove('is-connect-screen');
     setStatus('Conectado · ' + new URL(api.serverUrl).host +
       (storageError ? ' · No se guardó la sesión' : ''));
@@ -3590,15 +3597,6 @@
   rememberSessionButton.addEventListener('click', function () {
     var enableRemember = !isRememberSessionEnabled();
     connectError.textContent = '';
-    if (!enableRemember) {
-      var clearError = SonarisLoginStorage.clear();
-      if (clearError) {
-        logLoginStorageError(clearError);
-        connectError.textContent = 'No se pudo borrar la sesión guardada en este dispositivo.';
-        return;
-      }
-      rememberedLogin.credentials = null;
-    }
     setRememberSessionEnabled(enableRemember);
   });
 
@@ -3638,6 +3636,7 @@
     rememberSessionButton.disabled = true;
     api.ping().then(function () {
       var connectedApi = api;
+      SonarisListen.useProfile(serverUrl, username);
       var listenReady = SonarisListen.setIdentity(serverUrl, username, function () {
         return connectedApi.sessionProof();
       });
@@ -3674,21 +3673,7 @@
         return social.initialize();
       }).then(function () {
         if (shouldRememberSession) {
-          storageError = SonarisLoginStorage.save({
-            serverUrl: serverUrl,
-            username: username
-          });
-          if (!storageError) {
-            rememberedLogin.credentials = {
-              serverUrl: serverUrl,
-              username: username
-            };
-            storageError = SonarisLoginStorage.savePassword({
-              serverUrl: serverUrl,
-              username: username,
-              password: password
-            });
-          }
+          storageError = TVAccounts.save({ serverUrl: serverUrl, username: username, password: password });
         }
         setStatus('Preparando tu biblioteca…');
         // El inicio automático entra directo, sin la intro de imágenes.
@@ -3757,7 +3742,8 @@
         'No se pudo restaurar la sesión. Comprueba la conexión e inténtalo de nuevo.' :
         connectionError.message + ' Comprueba la URL, el usuario y el acceso CORS del servidor.';
       setStatus('Sin conexión');
-      if (restoringSession) serverInput.focus();
+      passwordInput.value = '';
+      if (restoringSession) passwordInput.focus();
     }).then(function () {
       connectForm.querySelector('button[type="submit"]').disabled = false;
       rememberSessionButton.disabled = false;
@@ -3804,6 +3790,7 @@
     ritmoSnapshot = { active: false, role: 'none', error: '' };
     socialProfileSetup.hidden = true;
     connectForm.hidden = false;
+    passwordInput.value = '';
     startWelcomeGallery(localWelcomeGalleryItems);
     setStatus('Sin conexión');
     serverInput.focus();
@@ -3919,66 +3906,7 @@
   });
 
   document.getElementById('disconnect-button').addEventListener('click', function () {
-    var keepCredentials = isRememberSessionEnabled();
-    var sessionCredentials = keepCredentials && api ? {
-      serverUrl: api.serverUrl,
-      username: api.username
-    } : null;
-    stopHomeFeatureRotation();
-    stopWelcomeGallery(true);
-    if (ritmo) {
-      ritmo.close().catch(function (error) {
-        if (window.console && typeof window.console.error === 'function') {
-          window.console.error('No se pudo cerrar Ritmo al desconectar.', error);
-        }
-      });
-      ritmo = null;
-    }
-    if (social) {
-      social.close().catch(function (error) {
-        if (window.console && typeof window.console.error === 'function') {
-          window.console.error('No se pudo cerrar el perfil social al desconectar.', error);
-        }
-      });
-      social = null;
-    }
-    ritmoSnapshot = { active: false, role: 'none', error: '' };
-    socialSnapshot = { ready: false, hasProfile: false, users: [], error: '' };
-    socialSearchQuery = '';
-    ritmoSearch = { query: '', songs: [], message: '' };
-    updateRitmoBadge();
-    updateSocialBadge();
-    ritmoTrackCache = Object.create(null);
-    SonarisKVPlayer.stop();
-    SonarisListen.setIdentity(null, null);
-    listenView.reset();
-    playlistsView.reset();
-    sectionMemory.clear();
-    activeSection = 'home';
-    searchInput.value = '';
-    if (codes) codes.close();
-    api = null;
-    connectForm.reset();
-    connectForm.hidden = false;
-    socialProfileSetup.hidden = true;
-    socialProfileError.textContent = '';
-    socialProfileForm.reset();
-    passwordInput.type = 'password';
-    passwordToggle.setAttribute('aria-pressed', 'false');
-    passwordToggle.setAttribute('aria-label', 'Mostrar contraseña');
-    passwordToggle.querySelector('.connect-password-eye').src = 'assets/icons/eye.svg?v=3';
-    if (sessionCredentials) {
-      applyLoginCredentials(sessionCredentials);
-      passwordInput.value = SonarisLoginStorage.readPassword(sessionCredentials);
-    }
-    libraryView.hidden = true;
-    connectView.hidden = false;
-    appShell.classList.add('is-connect-screen');
-    appShell.removeAttribute('data-section');
-    document.documentElement.removeAttribute('data-section');
-    setStatus('Sin conexión');
-    startWelcomeGallery(localWelcomeGalleryItems);
-    document.getElementById('server-url').focus();
+    TVAccounts.leave('pick');
   });
 
   loadLocalWelcomeGallery().then(function (galleryItems) {
@@ -3989,24 +3917,22 @@
     logLoginStorageError(rememberedLogin.error);
     connectError.textContent = 'No se pudo restaurar la sesión guardada en este dispositivo.';
   }
-  if (rememberedLogin.credentials) {
-    applyLoginCredentials(rememberedLogin.credentials);
-    setRememberSessionEnabled(true);
-    passwordInput.value = SonarisLoginStorage.readPassword(rememberedLogin.credentials);
-    if (passwordInput.value) {
+  finishRestoring();
+  TVAccounts.init(rememberedLogin.credentials, function (user) {
+    applyLoginCredentials(user);
+    serverInput.readOnly = Boolean(user.serverUrl && !document.getElementById('accounts-choose').hidden);
+    if (serverInput.readOnly) serverInput.setAttribute('data-tv-fixed', '');
+    setRememberSessionEnabled(Boolean(user.password));
+    if (user.password) {
+      document.documentElement.classList.add('is-restoring');
+      passwordInput.value = user.password;
       isRestoringSession = true;
       connectForm.requestSubmit();
-      // Si el formulario no llegó a enviarse, no hay nada que esperar.
       if (!api) finishRestoring();
-    } else {
-      finishRestoring();
-      connectError.textContent = 'Se recordó el servidor y el usuario. Introduce la contraseña para conectar.';
-      passwordInput.focus();
-    }
-  } else {
-    finishRestoring();
-    serverInput.focus();
-  }
+    } else if (user.username) passwordInput.focus();
+    else if (user.serverUrl) usernameInput.focus();
+    else serverInput.focus();
+  });
 
   document.addEventListener('focusin', function (event) {
     if (!event.target.closest('.overlay-panel')) lastNonOverlayFocus = event.target;

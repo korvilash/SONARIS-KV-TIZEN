@@ -18,6 +18,7 @@
   var FOCUSABLE = 'button, input, textarea, select, summary, [tabindex="0"]';
   // En orden: la primera abierta es la que está encima.
   var OVERLAYS = [
+    ['accounts', 'accounts-back'],
     ['code-layer', 'code-close'],
     ['playlist-delete-confirm', 'playlist-delete-cancel'],
     ['playlist-editor', 'playlist-editor-cancel'],
@@ -361,6 +362,12 @@
 
   function back() {
     var overlay = openOverlay();
+    if (overlay && overlay[0] === 'accounts') {
+      var backButton = byId('accounts-back');
+      if (backButton.hidden) return askExit();
+      backButton.click();
+      return true;
+    }
     if (overlay) return closeOverlay(overlay);
     var profile = byId('social-profile-setup');
     if (profile && !profile.hidden) return byId('social-profile-back').click();

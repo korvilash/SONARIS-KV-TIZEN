@@ -561,6 +561,29 @@
     return attempt(0);
   }
 
+  // Una sesión de TV por página. Migrar solo al propietario de la sesión antigua.
+  var writes = [];
+  function useProfile(server, username, migrate) {
+    var suffix = ':' + encodeURIComponent(identityKey(server, username));
+    function scoped(key) {
+      var base = key.split(':')[0];
+      var target = base + suffix;
+      if (migrate) {
+        var old = root.localStorage.getItem(base);
+        if (old !== null) {
+          if (root.localStorage.getItem(target) === null) root.localStorage.setItem(target, old);
+          root.localStorage.removeItem(base);
+        }
+      }
+      return target;
+    }
+    CONFIG_KEY = scoped(CONFIG_KEY);
+    LOGIN_KEY = scoped(LOGIN_KEY);
+    OPT_OUT_KEY = scoped(OPT_OUT_KEY);
+    verifiedConfigKey = null;
+    config = readConfig();
+  }
+
   function setIdentity(server, username, proof) {
     sessionProof = proof || null;
     currentIdentityServer = server ? String(server).trim() : null;
@@ -605,12 +628,16 @@
     if (!event || !event.event_id || !currentIdentity) {
       return Promise.reject(new Error('No se puede guardar una escucha sin una sesión de usuario activa.'));
     }
-    return putPending({
+    var write = putPending({
       event_id: event.event_id,
       identity: currentIdentity,
       event: event,
       queued_at: new Date().toISOString()
-    }).then(function () {
+    });
+    writes.push(write);
+    function done() { writes.splice(writes.indexOf(write), 1); }
+    write.then(done, done);
+    return write.then(function () {
       if (!event.progress) pendingCount += 1;
       errorMessage = '';
       emitStatus();
@@ -620,7 +647,12 @@
 
   function request(path) {
     if (!config) return Promise.reject(new Error('Configura primero la API de Sonaris Listen.'));
-    return verifyIdentity(config).then(function () { return apiRequest(config, path); });
+    var target = config;
+    var identity = currentIdentity;
+    return verifyIdentity(target).then(function () {
+      if (target !== config || currentIdentity !== identity) throw new Error('La sesión ha cambiado.');
+      return apiRequest(target, path);
+    });
   }
 
   function query(path, parameters) {
@@ -659,6 +691,27 @@
     configure: configure,
     register: register,
     login: login,
+    connectSession: function () {
+      var session = config;
+      var identity = currentIdentity;
+      return function () { return session === config && identity === currentIdentity; };
+    },
+    connect: function (change) {
+      var session = config;
+      var identity = currentIdentity;
+      if (!session || !identity) return Promise.reject(new Error('Inicia sesión para usar Connect.'));
+      return verifyIdentity(session).then(function () {
+        if (session !== config || identity !== currentIdentity) throw new Error('La sesión ha cambiado.');
+        return apiRequest(session, '/api/v1/connect', change);
+      });
+    },
+    forgetProfile: function () {
+      var error = forget();
+      if (error) throw error;
+      root.localStorage.removeItem(OPT_OUT_KEY);
+    },
+    useProfile: useProfile,
+    whenStored: function () { return Promise.all(writes.slice()); },
     setIdentity: setIdentity,
     submit: submit,
     flush: flush,

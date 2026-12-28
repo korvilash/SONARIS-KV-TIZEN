@@ -455,3 +455,29 @@ test('offline progress keeps the highest total when a stale session resumes', as
   assert.equal(f.entries.size, 1);
   assert.equal(f.entries.get('offline').event.listened_seconds, 80);
 });
+
+test('Las cuentas de TV aíslan Listen, Wrapped y Connect y migran la primera sesión', async () => {
+  const {listen, values} = createListen();
+  const server = 'https://music.example.test';
+  await listen.configure('https://listen.example.test', 'token', true);
+  listen.useProfile(server, 'Listener', true);
+  await listen.setIdentity(server, 'Listener');
+  assert.equal(listen.isConfigured(), true);
+  assert.equal(values['sonaris-kv.listen-config.v1'], undefined);
+  const session = listen.connectSession();
+  const wrapped = listen.wrappedSession();
+  listen.useProfile(server, 'Bob');
+  await listen.setIdentity(server, 'Bob');
+  assert.equal(session(), false);
+  assert.equal(wrapped(), false);
+  assert.equal(listen.isConfigured(), false);
+  await assert.rejects(listen.connect({}), /Inicia sesión/);
+  await assert.rejects(listen.getWrapped(2027));
+  listen.useProfile(server + '/', 'listener');
+  await listen.setIdentity(server, 'listener');
+  assert.equal(listen.isConfigured(), true);
+  await listen.connect({ platform: 'Tizen' });
+  listen.forgetProfile();
+  listen.useProfile(server, 'listener');
+  assert.equal(listen.isConfigured(), false);
+});

@@ -3,7 +3,8 @@
   'use strict';
   var page = document.documentElement;
   try {
-    if (localStorage.getItem('sonaris-kv.remembered-login.v2') &&
+    if (localStorage.getItem('sonaris-kv.tv-accounts.v1') ||
+        localStorage.getItem('sonaris-kv.remembered-login.v2') &&
         localStorage.getItem('sonaris-kv.remembered-password.v1')) {
       page.classList.add('is-restoring');
     }
