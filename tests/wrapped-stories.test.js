@@ -259,3 +259,16 @@ test('each Listen status keeps its position and has a local animal illustration'
     assert.equal(fs.readFileSync(file).toString('ascii', 8, 12), 'WEBP');
   }
 });
+
+test('Las portadas decorativas excluyen los rankings y no repiten identificadores', () => {
+  const data = { top_tracks: [{album:'Nitrous Deluxe'}], top_albums:[{name:'Otros'}], first_listen:{album:'Primera'} };
+  const make = (name, coverArt) => ({name, coverArt});
+  const candidates = [make(' Nitrous ', '1'), make('OTROS','2'), make('Primera','3'), make('A','4'),
+    make('B','4'), make('C', '5'), make('D','')];
+  const before = JSON.stringify([data,candidates]);
+  assert.deepEqual(Stories.decorativeCovers(data,candidates).map(x=>x.coverArt).sort(), ['4','5']);
+  assert.deepEqual(Stories.decorativeCovers(data,[]), []);
+  assert.equal(JSON.stringify([data,candidates]), before);
+  const large = Array.from({length:96}, (_,i)=>make('álbum '+i, String(i)));
+  assert.equal(new Set(Stories.decorativeCovers(data,large).map(x=>x.coverArt)).size,96);
+});
