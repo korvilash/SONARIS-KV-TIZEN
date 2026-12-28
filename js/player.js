@@ -490,9 +490,8 @@
     return true;
   }
 
-  // Mientras Navidrome convierte una canción no admite saltos: manda siempre desde el
-  // principio, y saltar la reiniciaba. Se retienen hasta que termina y entonces se
-  // vuelve a pedir, ya completa, por el mismo punto.
+  // Una conversión en curso puede ignorar Range y devolver el audio desde cero.
+  // Solo se consulta si hay un salto pendiente, nunca por el mero hecho de sonar.
   var SETTLE_POLL_MS = 1000;
   var SETTLE_TRIES = 90;
   var seekReady = true;
@@ -525,8 +524,7 @@
   }
 
   function allowSeeking() {
-    seekReady = true;
-    if (heldSeek === null) return;
+    if (heldSeek === null || audio.ended) return;
     var target = heldSeek;
     heldSeek = null;
     if (syncRef && syncRef.playing) target = clampToTrack(hostPosition());
@@ -535,7 +533,8 @@
 
   function reloadConverted(token) {
     var playing = !audio.paused;
-    resumeAt = heldSeek !== null ? heldSeek : audio.currentTime;
+    if (heldSeek === null) return;
+    resumeAt = heldSeek;
     if (syncRef && syncRef.playing) resumeAt = clampToTrack(hostPosition());
     heldSeek = null;
     seekReady = true;
@@ -546,7 +545,18 @@
     });
   }
 
+  function canSeekTo(target) {
+    var ranges = audio.seekable;
+    if (!ranges) return false;
+    for (var i = 0; i < ranges.length; i += 1) {
+      if (target >= ranges.start(i) && target <= ranges.end(i)) return true;
+    }
+    return false;
+  }
+
   function watchConversion(token, tries, failures) {
+    if (token !== loadToken || heldSeek === null || audio.ended) return;
+    if (canSeekTo(heldSeek)) return allowSeeking();
     function again(failed) {
       // Si no se puede averiguar, o no termina nunca, se salta como siempre.
       if (tries >= SETTLE_TRIES || failed >= 3) return allowSeeking();
@@ -557,9 +567,9 @@
     }
     acceptsRanges(transcodeAddress()).then(function (ready) {
       if (token !== loadToken) return;
+      if (heldSeek === null || audio.ended) return;
+      if (canSeekTo(heldSeek)) return allowSeeking();
       if (!ready) return again(0);
-      // Si ya estaba convertida al empezar, lo que suena admite saltos.
-      if (!tries || audio.ended) return allowSeeking();
       reloadConverted(token);
     }).catch(function () {
       if (token === loadToken) again(failures + 1);
@@ -568,8 +578,11 @@
 
   function jumpTo(target) {
     if (resumeAt !== null) resumeAt = target;
-    else if (!seekReady) heldSeek = target;
-    else {
+    else if (!seekReady) {
+      var pending = heldSeek !== null;
+      heldSeek = target;
+      if (!pending) watchConversion(loadToken, 0, 0);
+    } else {
       audio.currentTime = target;
       return;
     }
@@ -606,10 +619,7 @@
       setMessage('');
       return;
     }
-    if (streamMode && root.fetch) {
-      seekReady = false;
-      watchConversion(token, 0, 0);
-    }
+    seekReady = !(streamMode && root.fetch);
     // Si el audio no llega a sonar (la TV a veces se queda esperando), se prueba el siguiente formato.
     loadWatchdog = root.setTimeout(function () {
       loadWatchdog = null;
@@ -808,11 +818,8 @@
       recentTracks.unshift(track);
       if (recentTracks.length > 12) recentTracks.length = 12;
     }
-    notifyPlayback();
     positionSeconds = 0;
     bar.hidden = false;
-    updateTrackDisplay(track);
-    loadLyrics(track, playbackGeneration);
     seekBar.value = 0;
     fullSeekBar.value = 0;
     seekBar.style.setProperty('--seek-progress', '0%');
@@ -823,7 +830,11 @@
     document.getElementById('full-duration').textContent = clock(track.duration);
     transcodeButton.hidden = true;
     setMessage('Preparando reproducción…');
+    // Dar prioridad al stream antes de pedir las dos portadas, la vista actual y la letra.
     loadAudio(fallbackUsed ? 'mp3' : '');
+    updateTrackDisplay(track);
+    notifyPlayback();
+    loadLyrics(track, playbackGeneration);
   }
 
   function play(track, api, compatibilityStream) {
@@ -1305,6 +1316,7 @@
     if (trackFinished && currentTrack) startTrack(currentTrack, fallbackUsed);
   });
   audio.addEventListener('ended', function () {
+    stopSettling();
     maybeScrobble(audio.currentTime, audio.duration, true);
     finishTrack();
   });

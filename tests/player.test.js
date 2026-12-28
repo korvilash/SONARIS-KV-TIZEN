@@ -778,6 +778,7 @@ test('a jump during a conversion waits and then reloads the finished stream ther
   await settle();
   fixture.tick(2);
   fixture.player.seekToPosition(120);
+  await settle();
   assert.deepEqual(fixture.seekCalls, [], 'saltar ahora reiniciaría la canción');
   assert.equal(fixture.player.getPlaybackState().positionSeconds, 120);
   fixture.tick(3);
@@ -793,23 +794,55 @@ test('a jump during a conversion waits and then reloads the finished stream ther
   assert.equal(fixture.media.state(), 'PLAYING');
 });
 
-test('an untouched song continues at the same point once the conversion ends', async () => {
-  let status = 200;
-  const fixture = createPlayer(undefined, undefined, () => status);
+test('una canción sin saltos no sondea ni recarga el audio al terminar la conversión', async () => {
+  let probes = 0;
+  const fixture = createPlayer(undefined, undefined, () => { probes++; return probes === 1 ? 200 : 206; });
   fixture.playTrack(flac);
+  for (let second = 1; second <= 35; second++) {
+    await settle();
+    fixture.tick(second);
+    fixture.advanceTimers(1000);
+  }
+  assert.equal(probes, 0);
+  assert.equal(sources(fixture).length, 1);
+  assert.deepEqual(fixture.seekCalls, []);
+  assert.equal(fixture.audio.currentTime, 35);
+  assert.equal(fixture.scrobbles.filter(s => !s.submission).length, 1);
+  assert.equal(fixture.listenSubmissions.length, 1);
+});
+
+test('la petición de audio va antes de las portadas y de la letra', () => {
+  const calls = [];
+  const fixture = createPlayer({create: () => ({ get() { calls.push('letra'); return new Promise(() => {}); } })});
+  fixture.player.play({...flac, coverArt:'art'}, {
+    streamUrl() { calls.push('audio'); return 'audio'; },
+    coverUrl() { calls.push('portada'); return 'cover'; },
+    scrobble() { return Promise.resolve(); }
+  });
+  assert.deepEqual(calls, ['audio', 'portada', 'portada', 'letra']);
+  assert.equal(fixture.media.state(), 'PLAYING');
+});
+
+test('varios saltos durante la conversión solo recargan una vez y usan el último destino', async () => {
+  let probes = 0;
+  const f = createPlayer(undefined, undefined, () => ++probes === 1 ? 200 : 206);
+  f.playTrack(flac);
+  f.player.seekToPosition(20);
+  f.player.seekToPosition(70);
   await settle();
-  fixture.tick(3);
-  status = 206;
-  fixture.advanceTimers(1000);
+  f.advanceTimers(1000);
   await settle();
-  fixture.media.metadata();
-  assert.deepEqual(fixture.seekCalls, [3]);
+  f.media.metadata();
+  assert.equal(probes, 2);
+  assert.equal(sources(f).length, 2);
+  assert.deepEqual(f.seekCalls, [70]);
 });
 
 test('an already converted song is not reloaded and seeks at once', async () => {
   const fixture = createPlayer(undefined, undefined, () => 206);
   fixture.playTrack(flac);
   await settle();
+  fixture.audio.seekable = {length:1, start:()=>0, end:()=>300};
   fixture.player.seekToPosition(90);
   assert.deepEqual(fixture.seekCalls, [90]);
   assert.equal(sources(fixture).length, 1);
@@ -821,6 +854,8 @@ test('a paused song stays paused after the reload, and another song cancels the 
   fixture.playTrack(flac);
   await settle();
   fixture.tick(4);
+  fixture.player.seekToPosition(30);
+  await settle();
   fixture.player.toggle();
   status = 206;
   fixture.advanceTimers(1000);
