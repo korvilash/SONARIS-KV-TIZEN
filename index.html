@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=1280">
   <meta name="theme-color" content="#111111">
   <title>Sonaris-KV</title>
-  <link rel="stylesheet" href="styles.css?v=105">
+  <link rel="stylesheet" href="styles.css?v=106">
   <link rel="stylesheet" href="wrapped-show.css?v=16">
   <link rel="stylesheet" href="tv.css?v=16">
   <script src="js/boot.js?v=2"></script>
@@ -258,6 +258,14 @@
       <input id="playlist-name" type="text" maxlength="120" required>
       <label for="playlist-description">Descripción</label>
       <textarea id="playlist-description" rows="3" maxlength="500"></textarea>
+      <div id="playlist-visibility" role="group" aria-label="Visibilidad de la playlist" hidden>
+        <strong>Visibilidad</strong>
+        <div class="visibility-options">
+          <button type="button" id="playlist-private" aria-pressed="false">Privada</button>
+          <button type="button" id="playlist-public" aria-pressed="false">Pública</button>
+        </div>
+        <small id="playlist-visibility-hint" aria-live="polite"></small>
+      </div>
       <button id="playlist-editor-save" class="primary-button" type="button">Guardar</button>
       <p id="playlist-editor-message" role="status"></p>
     </div>
@@ -286,7 +294,7 @@
   <script src="js/listen.js?v=20"></script>
   <script src="js/player.js?v=28"></script>
   <script src="js/ritmo.js?v=10"></script>
-  <script src="js/social-music.js?v=4"></script>
+  <script src="js/social-music.js?v=5"></script>
   <script src="js/social.js?v=4"></script>
   <script src="js/wrapped-theme.js?v=1"></script>
   <script src="js/wrapped-stories.js?v=30"></script>
@@ -304,7 +312,7 @@
   <script src="js/sha256.js?v=1"></script>
   <script src="js/accounts.js?v=2"></script>
   <script src="js/connect.js?v=1"></script>
-  <script src="js/app.js?v=101"></script>
+  <script src="js/app.js?v=102"></script>
   <script src="js/tabs-reveal.js?v=1"></script>
   <script src="js/tv-nav.js?v=11"></script>
 </body>

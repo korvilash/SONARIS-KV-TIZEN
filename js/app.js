@@ -2101,6 +2101,22 @@
 
   function openPlaylistEditor(playlist) {
     editingPlaylist = playlist || null;
+    var visibility = document.getElementById('playlist-visibility');
+    visibility.hidden = !isOwnedPlaylist(playlist);
+    if (!visibility.hidden) {
+      var privateButton = document.getElementById('playlist-private');
+      var publicButton = document.getElementById('playlist-public');
+      var selectVisibility = function (isPublic) {
+        privateButton.setAttribute('aria-pressed', String(!isPublic));
+        publicButton.setAttribute('aria-pressed', String(isPublic));
+        document.getElementById('playlist-visibility-hint').textContent = isPublic ?
+          'Se mostrará en tu perfil y en Comunidad para todo el servidor.' :
+          'No aparecerá en tu perfil ni en Comunidad.';
+      };
+      privateButton.onclick = function () { selectVisibility(false); };
+      publicButton.onclick = function () { selectVisibility(true); };
+      selectVisibility(playlist.public === true);
+    }
     document.getElementById('playlist-editor-title').textContent =
       editingPlaylist ? 'Editar playlist' : 'Crear playlist';
     document.getElementById('playlist-name').value = editingPlaylist ? editingPlaylist.name || '' : '';
@@ -2129,12 +2145,17 @@
     var description = document.getElementById('playlist-description').value.trim();
     var message = document.getElementById('playlist-editor-message');
     var saveButton = document.getElementById('playlist-editor-save');
+    var details = { name: name, comment: description };
+    if (isOwnedPlaylist(editingPlaylist)) {
+      var nextPublic = document.getElementById('playlist-public').getAttribute('aria-pressed') === 'true';
+      if (nextPublic !== (editingPlaylist.public === true)) details.isPublic = nextPublic;
+    }
     if (!name) {
       message.textContent = 'Escribe un nombre para la playlist.';
       document.getElementById('playlist-name').focus();
       return;
     }
-    if (editingPlaylist && name === editingPlaylist.name &&
+    if (editingPlaylist && details.isPublic === undefined && name === editingPlaylist.name &&
         description === (editingPlaylist.comment || editingPlaylist.description || '')) {
       document.getElementById('playlist-editor').hidden = true;
       editingPlaylist = null;
@@ -2142,7 +2163,7 @@
     }
     saveButton.disabled = true;
     var request = editingPlaylist ?
-      api.updatePlaylist(editingPlaylist.id, { name: name, comment: description }) :
+      api.updatePlaylist(editingPlaylist.id, details) :
       api.createPlaylist(name, [], description);
     request.then(function () {
       var editedId = editingPlaylist && editingPlaylist.id;
