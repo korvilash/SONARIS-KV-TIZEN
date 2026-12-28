@@ -52,3 +52,10 @@ test('tabs and the filter show matching cards and keep counts up to date', () =>
   assert.equal(own.hidden, false);
   assert.equal(community.hidden, true);
 });
+
+test('Duraciones de playlist con horas completas y minutos restantes', () => {
+  for (const [seconds, text] of [[0,'0 min'], [32,'Menos de 1 min'], [3599,'59 min'], [3600,'1 hora'],
+    [3661,'1 hora y 1 min'], [7254,'2 horas'], [8100,'2 horas y 15 min'], [90000,'25 horas']]) {
+    assert.equal(PlaylistsView.duration(seconds), text);
+  }
+});

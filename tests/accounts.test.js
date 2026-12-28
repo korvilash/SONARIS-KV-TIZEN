@@ -13,7 +13,7 @@ function boot(users, legacy) {
   const actions = [];
   let press;
   function node() {
-    return {children:[],focus(){},appendChild(item){this.children.push(item);},
+    return {children:[],setAttribute(k,v){this[k]=v;},focus(){},appendChild(item){this.children.push(item);},
       set textContent(value){this.text=value;this.children=[];},get textContent(){return this.text;}};
   }
   const context = {
@@ -72,4 +72,18 @@ test('Un usuario protegido pide solo el PIN, rechaza errores y conserva el bloqu
   locked.digits('1234');
   await until(()=>locked.actions.length);
   assert.deepEqual(locked.actions,['Ana']);
+});
+
+test('El selector permite cambiar el avatar sin entrar ni modificar la otra cuenta',()=>{
+  const tv=boot([first,second]);
+  tv.click('Cambiar avatares');
+  tv.click('Bob');
+  tv.click('Panda');
+  assert.deepEqual(tv.actions,[]);
+  assert.deepEqual(tv.users(),[first,{...second,avatar:3}]);
+  const locked=boot([first,{...second,pin:{salt:'test',hash:'test'}}]);
+  locked.click('Cambiar avatares');
+  locked.click('Bob · PIN');
+  assert.equal(locked.nodes['account-title'].text,'PIN de Bob');
+  assert.equal(locked.users()[1].avatar,undefined);
 });

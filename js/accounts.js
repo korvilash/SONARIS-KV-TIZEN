@@ -51,6 +51,7 @@
     item.onclick = click;
     actions.appendChild(item);
     if (actions.children.length === 1) item.focus();
+    return item;
   }
   function hide() { layer.hidden = true; digit = null; opener.focus(); }
   function pin(title, previous, submit) {
@@ -154,6 +155,7 @@
     button('Cambiar de cuenta', function () { leave('pick'); });
     button('Añadir cuenta', function () { leave('add'); });
     if (user) {
+      button('Cambiar avatar', function () { check(user, manage, function () { chooseAvatar(user, manage); }); });
       button(user.pin ? 'Cambiar PIN' : 'Crear PIN', function () { check(user, manage, newPin); });
       if (user.pin) button('Quitar PIN', function () {
         check(user, manage, function () {
@@ -179,13 +181,58 @@
     hide();
     login({ serverUrl: list.length ? list[0].serverUrl : '', username: '' });
   }
-  function pick() {
-    if (!list.length) return add();
-    screen('¿Quién escucha?', server(list[0].serverUrl));
-    list.forEach(function (user) {
-      button(user.username + (user.pin ? ' · PIN' : ''), function () { unlock(user); });
+  var animals = ['Gato', 'Oso', 'Conejo', 'Panda', 'Zorro', 'Koala'];
+  function face(item, index) {
+    var badge = document.createElement('span');
+    badge.className = 'face face-' + index;
+    badge.setAttribute('aria-hidden', 'true');
+    ['ears', 'head', 'eyes', 'nose'].forEach(function (part) {
+      var shape = document.createElement('i');
+      shape.className = part;
+      badge.appendChild(shape);
     });
-    button('+ Añadir cuenta', add);
+    item.appendChild(badge);
+    item.className = 'account-tile';
+  }
+  function chooseAvatar(user, previous) {
+    screen('Elige tu avatar', user.username, previous);
+    actions.className = 'avatar-list';
+    animals.forEach(function (name, i) {
+      var item = button(name, function () {
+        if (save(Object.assign({}, user, { avatar: i }))) {
+          note.textContent = 'No se pudo guardar el avatar.';
+          return;
+        }
+        previous();
+        note.textContent = 'Avatar guardado para ' + user.username;
+      });
+      face(item, i);
+      if (i === avatar(user)) {
+        item.setAttribute('aria-pressed', 'true');
+        item.focus();
+      }
+    });
+  }
+  function avatar(user) {
+    return Number.isInteger(user.avatar) && animals[user.avatar] ? user.avatar : list.indexOf(user) % animals.length;
+  }
+  function pick(edit) {
+    if (!list.length) return add();
+    var editing = edit === true;
+    screen(editing ? '¿Qué avatar quieres cambiar?' : '¿Quién escucha?', server(list[0].serverUrl),
+      editing ? function () { pick(); } : null);
+    actions.className = 'account-list';
+    list.forEach(function (user) {
+      var item = button(user.username + (user.pin ? ' · PIN' : ''), function () {
+        if (!editing) return unlock(user);
+        check(user, function () { pick(true); }, function () { chooseAvatar(user, pick); });
+      });
+      face(item, avatar(user));
+    });
+    if (!editing) {
+      button('+ Añadir cuenta', add).className = 'account-tile account-add';
+      button('Cambiar avatares', function () { pick(true); }).className = 'avatar-edit';
+    }
   }
   function unlock(user) {
     check(user, pick, function () { hide(); login(user); });

@@ -250,7 +250,7 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 /* Cambio de cuenta desde Inicio y selector para el mando. */
 #account-bar, .app[data-section="home"] #disconnect-button, #accounts[hidden] { display: none !important; }
 .app[data-section="home"] #account-bar {
-  display: flex !important; position: absolute; top: 0; right: 0; z-index: 8;
+  display: flex !important; position: relative; z-index: 8;
   align-items: center; gap: .75rem; background: #13131d; border-radius: 1.5rem;
 }
 #tv-connect { padding-left: 1rem; font-size: .9rem; color: #e7d8ff; }
@@ -258,8 +258,8 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
   position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(ellipse at 50% 0%, #392450, #121223 58%, #090911); color: white;
 }
-.account-box { text-align: center; width: 75vw; max-height: 95vh; overflow-y: auto; padding: 2rem; }
-.account-box small { font-weight: 800; letter-spacing: .25em; color: #f7b077; }
+.account-box { text-align: center; width: 92vw; max-height: 95vh; overflow-y: auto; padding: 2rem; }
+.account-brand { font-weight: 800; letter-spacing: .25em; color: #f7b077; }
 #account-title { font-size: 2.8rem; margin: .6rem 0; overflow-wrap: anywhere; }
 #account-note { color: #ded8eb; font-size: 1.2rem; margin-bottom: 1.8rem; }
 #account-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 1rem; padding: .8rem; }
@@ -274,4 +274,82 @@ textarea[data-tv-field]:not([readonly]) { outline-color: rgb(var(--tone)); }
 #accounts-back { margin-top: 1rem; }
 #accounts button:focus, #accounts-open:focus, #accounts-choose:focus {
   background: #ffbf86; color: #211325; outline: 4px solid white; outline-offset: 3px;
+}
+.app[data-section="home"] .topbar { gap: 1rem; }
+.app[data-section="home"] .connection-status {
+  min-width: 0; margin: 0 0 0 auto; overflow: hidden; white-space: nowrap;
+}
+#account-bar { flex: 0 0 auto; }
+.account-brand { display: flex; align-items: center; justify-content: center; gap: .7rem; }
+.account-brand img { width: 3rem; height: 3rem; object-fit: contain; }
+#accounts { background: radial-gradient(ellipse at 25% 0%, #492c42, transparent 62%),
+  radial-gradient(ellipse at 90% 90%, #302453, transparent 58%), #100f17; }
+#account-title { font-weight: 800; letter-spacing: -.04em; }
+#account-actions.account-list, #account-actions.avatar-list { gap: 1.5rem; }
+#account-actions .account-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 11rem; padding: 1rem .5rem; font-size: 1.25rem; gap: 1.15rem;
+  background: transparent; color: white; border: 0; text-align: center;
+}
+#account-actions .account-tile:focus { color: #fff; outline: none; box-shadow: none; background: #ffffff10; }
+#account-actions .avatar-edit { flex-basis: 55%; min-height: 3rem; max-width: 17rem; margin: .5rem 30% 0; }
+#account-actions .account-add { font-size: 1.05rem; }
+.face, .account-add::before {
+  position: relative; order: -1; display: block; font-size: 8rem; height: 1em; width: 1em;
+  border-radius: 32%; background: var(--sky, #373143);
+}
+.account-add::before { content: ''; background: linear-gradient(white,white) center/34% 4% no-repeat,
+  linear-gradient(white,white) center/4% 34% no-repeat, #363041; }
+#account-actions .account-tile:focus .face, #account-actions .account-add:focus::before {
+  box-shadow: 0 0 0 5px #17131f, 0 0 0 9px #ffbd80; transform: scale(1.05);
+}
+.account-tile[aria-pressed=true] .face::after {
+  content: '✓'; position: absolute; bottom: -.2rem; right: -.2rem; background: #fff;
+  color: #141221; font-size: 1.4rem; width: 2rem; border-radius: 50%;
+}
+.face { --ink: #20192b; --fur: #ffae56; --sky: #6944bd; }
+.face i, .face i::before, .face i::after { position: absolute; display: block; }
+.face .head { left: 13%; top: 29%; width: 74%; height: 60%; background: var(--fur); border-radius: 50% 50% 46% 46%; }
+.face .ears::before, .face .ears::after {
+  content: ''; top: 18%; left: 16%; width: 29%; height: 34%; background: var(--ear,var(--fur));
+  border-radius: 22% 95% 0 0; transform: rotate(5deg);
+}
+.face .ears, .face .eyes { inset: 0; }
+.face .ears::after { left: 55%; transform: scaleX(-1) rotate(5deg); }
+.face .eyes::before, .face .eyes::after {
+  content: ''; top: 51%; left: 30%; width: 9%; height: 12%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 15%, var(--ink) 18%);
+}
+.face .eyes::after { left: 61%; }
+.face .nose { top: 61%; left: 44%; width: 12%; height: 8%; border-radius: 45% 45% 75% 75%; background: var(--ink); }
+.face .nose::after { content: ''; left: -40%; top: 85%; width: 180%; height: 90%; border-radius: 0 0 60% 60%; border-bottom: .025em solid var(--ink); }
+.face-1 { --fur: #be7046; --sky: #99dcc0; }
+.face-1 .ears::before, .face-1 .ears::after, .face-3 .ears::before, .face-3 .ears::after,
+.face-5 .ears::before, .face-5 .ears::after { border-radius: 50%; }
+.face-1 .head, .face-4 .head { background: radial-gradient(ellipse at 50% 78%, #ffe1af 27%, var(--fur) 28%); }
+.face-2 { --fur: #fff1df; --sky: #ef749e; }
+.face-2 .ears::before, .face-2 .ears::after { top: 4%; height: 46%; width: 20%; left: 26%; border-radius: 50%; transform: rotate(-12deg); }
+.face-2 .ears::after { left: 54%; transform: rotate(12deg); }
+.face-3 { --fur: #fff; --ear: #29233d; --sky: #82bfff; }
+.face-3 .eyes::before, .face-3 .eyes::after { box-shadow: 0 .025em 0 .05em #393146; }
+.face-4 { --fur: #f66c32; --sky: #ffd26b; }
+.face-4 .head { border-radius: 44% 44% 80% 80%; }
+.face-5 { --fur: #bac4d8; --sky: #35675f; }
+.face-5 .ears::before, .face-5 .ears::after { width: 37%; height: 39%; left: 5%; background: #e6a8b2; border: .07em solid var(--fur); }
+.face-5 .ears::after { left: 58%; }
+.face-5 .nose { height: 17%; top: 53%; border-radius: 50%; }
+#account-actions.avatar-list .account-tile { min-width: 9rem; width: 9rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .face, .account-add::before { transition: transform .18s ease-out; }
+  .account-tile { animation: account-in .24s ease-out; }
+  @keyframes account-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+}
+@media (min-width: 1280px) {
+  .app[data-section="home"] .library-view > .search-form { width: min(460px, calc(100% - 948px)); }
+  .app[data-section="home"] .connection-status { max-width: 18vw; }
+  #tv-connect { max-width: 15vw; }
+}
+@media (max-width: 1150px) {
+  #account-actions.avatar-list { display: grid; grid-template-columns: repeat(3, 9rem); }
+  .avatar-list .face { font-size: 4.5rem; }
 }

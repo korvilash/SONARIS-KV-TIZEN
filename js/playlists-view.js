@@ -114,6 +114,14 @@
     };
   }
 
-  root.SonarisPlaylistsView = { create: create, fold: fold };
+  function duration(seconds) {
+    var minutes = Math.max(0, Math.floor(Number(seconds) / 60) || 0);
+    if (!minutes && seconds > 0) return 'Menos de 1 min';
+    if (minutes < 60) return minutes + ' min';
+    var hours = Math.floor(minutes / 60);
+    return hours + (hours === 1 ? ' hora' : ' horas') + (minutes % 60 ? ' y ' + minutes % 60 + ' min' : '');
+  }
+
+  root.SonarisPlaylistsView = { create: create, fold: fold, duration: duration };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.SonarisPlaylistsView;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

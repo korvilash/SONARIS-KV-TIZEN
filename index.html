@@ -7,7 +7,7 @@
   <title>Sonaris-KV</title>
   <link rel="stylesheet" href="styles.css?v=101">
   <link rel="stylesheet" href="wrapped-show.css?v=16">
-  <link rel="stylesheet" href="tv.css?v=14">
+  <link rel="stylesheet" href="tv.css?v=15">
   <script src="js/boot.js?v=2"></script>
 </head>
 <body>
@@ -19,6 +19,10 @@
     <header class="topbar">
       <div class="brand" aria-label="Sonaris-KV">SONARIS-KV</div>
       <p id="connection-status" class="connection-status" data-state="offline" role="status">Sin conexión</p>
+      <div id="account-bar">
+        <span id="tv-connect"></span>
+        <button id="accounts-open" type="button">Cuentas</button>
+      </div>
     </header>
 
     <section id="connect-view" class="connect-view" aria-label="Conexión con Navidrome">
@@ -107,10 +111,6 @@
         <input id="search-query" type="search" placeholder="Buscar canciones, álbumes o artistas">
         <button type="submit">Buscar</button>
       </form>
-      <div id="account-bar">
-        <span id="tv-connect"></span>
-        <button id="accounts-open" type="button">Cuentas</button>
-      </div>
       <button id="disconnect-button" class="nav-disconnect" type="button">
         <img src="assets/icons/disconnect.svg?v=3" alt="" aria-hidden="true">
         <span>Desconectar</span>
@@ -272,7 +272,7 @@
   </section>
   <section id="accounts" role="dialog" aria-modal="true" aria-labelledby="account-title" hidden>
     <div class="account-box">
-      <small>SONARIS · TV</small>
+      <div class="account-brand"><img src="assets/sonaris-logo.png" alt="">SONARIS</div>
       <h1 id="account-title"></h1>
       <p id="account-note" role="status"></p>
       <div id="account-actions"></div>
@@ -291,7 +291,7 @@
   <script src="js/wrapped-stories.js?v=30"></script>
   <script src="js/wrapped-admin.js?v=10"></script>
   <script src="js/listen-view.js?v=27"></script>
-  <script src="js/playlists-view.js?v=1"></script>
+  <script src="js/playlists-view.js?v=2"></script>
   <script src="js/section-memory.js?v=1"></script>
   <script src="js/search-view.js?v=1"></script>
   <script src="js/qrcode.js?v=1"></script>
@@ -301,10 +301,10 @@
   <script src="js/code-ticket.js?v=2"></script>
   <script src="js/code-view.js?v=2"></script>
   <script src="js/sha256.js?v=1"></script>
-  <script src="js/accounts.js?v=1"></script>
+  <script src="js/accounts.js?v=2"></script>
   <script src="js/connect.js?v=1"></script>
-  <script src="js/app.js?v=96"></script>
+  <script src="js/app.js?v=97"></script>
   <script src="js/tabs-reveal.js?v=1"></script>
-  <script src="js/tv-nav.js?v=10"></script>
+  <script src="js/tv-nav.js?v=11"></script>
 </body>
 </html>

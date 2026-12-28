@@ -487,7 +487,7 @@
     seconds = Math.max(0, Math.floor(Number(seconds) || 0));
     return Math.floor(seconds / 60) + ':' + ('0' + (seconds % 60)).slice(-2);
   }
-  function setCover(image, id, size, sourceUrl, fallbackId) {
+  function setCover(image, id, size, sourceUrl, fallbackId, refresh) {
     var coverIds = [];
     if (id) coverIds.push(String(id));
     if (fallbackId && coverIds.indexOf(String(fallbackId)) === -1) {
@@ -520,7 +520,7 @@
     if (sourceUrl) {
       image.src = sourceUrl;
     } else if (coverIds.length && api) {
-      image.src = api.coverUrl(coverIds[0], size);
+      image.src = api.coverUrl(coverIds[0], size, refresh);
     } else {
       image.removeAttribute('src');
       image.classList.add('cover-fallback');
@@ -1029,7 +1029,7 @@
     detailHeader.className = 'detail-header';
     var image = document.createElement('img');
     image.className = 'detail-cover';
-    setCover(image, imageId, 500);
+    setCover(image, imageId, 500, null, null, heading === 'PLAYLIST');
     var copy = document.createElement('div');
     copy.className = 'detail-copy';
     var label = document.createElement('p');
@@ -1120,7 +1120,7 @@
       if (codes) codes.add(actions, 'p', playlist);
       renderDetail('PLAYLIST', playlist.coverArt || (tracks[0] && (tracks[0].coverArt || tracks[0].albumId)),
         (playlist.description || playlist.comment || '') + (playlist.description || playlist.comment ? ' · ' : '') +
-        plural(tracks.length, 'canción', 'canciones') + ' · ' + formatDuration(totalDuration), actions);
+        plural(tracks.length, 'canción', 'canciones') + ' · ' + SonarisPlaylistsView.duration(totalDuration), actions);
     } else {
       var playAlbum = document.createElement('button');
       playAlbum.type = 'button';
@@ -1143,7 +1143,7 @@
         albumArtist ? [albumArtist] : []);
       if (codes) codes.add(detailHeader.querySelector('.detail-copy'), 'a', album);
     }
-    setMessage(plural(tracks.length, 'canción', 'canciones') + ' · ' + formatDuration(totalDuration));
+    setMessage(plural(tracks.length, 'canción', 'canciones') + ' · ' + (playlist ? SonarisPlaylistsView.duration(totalDuration) : formatDuration(totalDuration)));
     tracks.forEach(function (track, index) {
       trackRow(track, album.artist, tracks, index, playlist, items, album.artistId);
     });
@@ -1351,6 +1351,14 @@
     loadSection(section, false, saved);
   }
 
+  // Reutilizar la miniatura mientras Navidrome conserve la misma revisión de la lista.
+  function playlistThumbnail(image, playlist) {
+    var id = playlist.coverArt;
+    var url = id && playlist.changed && api ? api.coverUrl(id, 300) + '&revision=' +
+      encodeURIComponent(playlist.changed) : null;
+    setCover(image, id, 300, url);
+  }
+
   function playlistCard(playlist, target, compact, readOnly) {
     if (compact) {
       var shortcut = document.createElement('button');
@@ -1358,7 +1366,7 @@
       shortcut.className = 'library-card playlist-shortcut';
       var shortcutCover = document.createElement('img');
       shortcutCover.className = 'cover';
-      setCover(shortcutCover, playlist.coverArt, 300);
+      playlistThumbnail(shortcutCover, playlist);
       var shortcutName = document.createElement('span');
       shortcutName.className = 'card-title';
       shortcutName.textContent = playlist.name || 'Playlist sin nombre';
@@ -1376,7 +1384,7 @@
     card.className = 'library-card playlist-card' + (readOnly ? ' playlist-card-readonly' : '');
     var image = document.createElement('img');
     image.className = 'cover';
-    setCover(image, playlist.coverArt, 300);
+    playlistThumbnail(image, playlist);
     var open = document.createElement('button');
     open.type = 'button';
     open.className = 'playlist-open library-card';
@@ -1418,10 +1426,6 @@
       }).then(function () { play.disabled = false; });
     });
     play.disabled = !playlist.songCount;
-    if (!readOnly && isOwnedPlaylist(playlist)) {
-      addAction('playlist-manage playlist-quick', 'edit', 'Editar', function () { renamePlaylist(playlist); });
-      addAction('playlist-manage playlist-quick', 'trash', 'Eliminar', function () { deletePlaylist(playlist); });
-    }
     card.appendChild(actions);
     contentTarget(target).appendChild(card);
   }

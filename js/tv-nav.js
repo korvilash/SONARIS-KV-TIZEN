@@ -128,6 +128,7 @@
   // La cabecera y la barra de reproducción están fijas sobre el contenido: se
   // tratan como zonas aparte para no saltar a ellas a mitad de una lista.
   function region(element) {
+    if (element.closest('#account-bar')) return 'nav';
     if (element.closest('.overlay-panel')) return 'overlay';
     if (element.closest('#player-bar')) return 'player';
     if (element.closest('#library-view')) {
