@@ -4501,3 +4501,8 @@ input[type="range"] { accent-color: var(--accent); cursor: pointer; }
 #playlist-visibility button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
 #playlist-visibility-hint { color: #d3dad9; line-height: 1.4; }
 #playlist-visibility button { min-height: 64px; } #playlist-visibility button:focus { outline: 5px solid white; outline-offset: 3px; }
+
+.music-social[data-view="Peticiones"] label, .request-entry { display: grid; gap: .45em; margin: .85em 0; min-width: 0; overflow-wrap: anywhere; }
+.music-social[data-view="Peticiones"] input { width: 100%; box-sizing: border-box; min-width: 0; }
+.request-entry { border-top: 1px solid #ffffff36; padding: 1em 0; grid-template-columns: minmax(0, 1fr); }
+.request-entry button { white-space: normal; }
