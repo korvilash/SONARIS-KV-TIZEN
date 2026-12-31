@@ -103,7 +103,7 @@ function createPlayer(lyricsService, localStorage, probe) {
     Math: math,
     SubsonicApi: {
       shouldScrobble(position, duration) {
-        return duration > 0 && position >= Math.min(duration / 2, 240);
+        return duration > 0 && position >= duration / 2;
       }
     },
     SonarisKVLyrics: lyricsService,
@@ -174,14 +174,14 @@ test('tracks over twenty minutes are not sent to Sonaris Listen', () => {
     const fixture = createPlayer();
     fixture.audio.duration = duration;
     fixture.playTrack({ id: 'mix', title: 'Mix', duration });
-    for (let second = 1; second <= 241; second += 1) fixture.tick(second);
+    for (let second = 1; second <= 601; second += 1) fixture.tick(second);
     assert.equal(new Set(fixture.listenSubmissions.map(e => e.event_id)).size, expected, String(duration));
     // Navidrome la sigue contando.
     assert.equal(fixture.scrobbles.filter((entry) => entry.submission).length, 1);
   });
 });
 
-test('Listen starts at 30 seconds and Navidrome keeps its own threshold', () => {
+test('Listen and Navidrome start together at half the song', () => {
   const fixture = createPlayer();
   fixture.play();
   assert.equal(fixture.element('playback-message').textContent, '');
@@ -192,7 +192,7 @@ test('Listen starts at 30 seconds and Navidrome keeps its own threshold', () => 
   assert.equal(fixture.listenSubmissions.length, 0);
   for (let second = 30; second < 150; second += 1) fixture.tick(second);
   assert.equal(fixture.scrobbles.length, 1);
-  assert.deepEqual(fixture.listenSubmissions.map(e => e.listened_seconds), [30,45,60,75,90,105,120,135]);
+  assert.deepEqual(fixture.listenSubmissions.map(e => e.listened_seconds), []);
   fixture.tick(150);
   assert.equal(fixture.scrobbles.length, 2);
   assert.equal(fixture.scrobbles[1].id, 'song-1');
@@ -289,28 +289,28 @@ test('stopping playback closes audio and ignores late time callbacks', () => {
 test('skipped audio is excluded and replayed audio adds time to the same event', () => {
   const f = createPlayer();
   f.play();
-  for (let second = 1; second <= 10; second++) f.tick(second);
+  for (let second = 1; second <= 130; second++) f.tick(second);
   f.tick(200);
   for (let second = 201; second < 220; second++) f.tick(second);
   assert.equal(f.listenSubmissions.length, 0);
   f.tick(220);
   f.tick(205);
   for (let second = 206; second <= 220; second++) f.tick(second);
-  assert.deepEqual(f.listenSubmissions.map(e => e.listened_seconds), [30, 45]);
+  assert.deepEqual(f.listenSubmissions.map(e => e.listened_seconds), [150, 165]);
   assert.equal(f.listenSubmissions[0].event_id, f.listenSubmissions[1].event_id);
-  assert.equal(f.scrobbles.length, 1);
+  assert.equal(f.scrobbles.length, 2);
 });
 
 test('paused audio is excluded and changing tracks saves partial progress', () => {
   const f = createPlayer();
   f.play();
-  for (let second = 1; second <= 32; second++) f.tick(second);
+  for (let second = 1; second <= 152; second++) f.tick(second);
   f.player.toggle();
   f.tick(200);
   f.player.toggle();
   for (let second = 201; second <= 211; second++) f.tick(second);
   f.playTrack({ id: 'song-2', title: 'Next', duration: 300 });
-  assert.equal(f.listenSubmissions.at(-1).listened_seconds, 42);
+  assert.equal(f.listenSubmissions.at(-1).listened_seconds, 162);
   assert.equal(f.listenSubmissions.at(-1).track_id, 'song-1');
   assert.equal(new Set(f.listenSubmissions.map(e => e.event_id)).size, 1);
 });
@@ -809,7 +809,7 @@ test('una canción sin saltos no sondea ni recarga el audio al terminar la conve
   assert.deepEqual(fixture.seekCalls, []);
   assert.equal(fixture.audio.currentTime, 35);
   assert.equal(fixture.scrobbles.filter(s => !s.submission).length, 1);
-  assert.equal(fixture.listenSubmissions.length, 1);
+  assert.equal(fixture.listenSubmissions.length, 0);
 });
 
 test('la petición de audio va antes de las portadas y de la letra', () => {
@@ -1001,7 +1001,7 @@ test('a complete two minute song counts 120 seconds and one Navidrome play', () 
     if (second === 60) assert.equal(f.scrobbles.filter(s => s.submission).length, 1);
   }
   f.media.end();
-  assert.deepEqual(f.listenSubmissions.map(e => e.listened_seconds), [30,45,60,75,90,105,120]);
+  assert.deepEqual(f.listenSubmissions.map(e => e.listened_seconds), [60,75,90,105,120]);
   assert.ok(f.listenSubmissions.every(e => e.progress && e.event_id === f.listenSubmissions[0].event_id));
   assert.equal(new Set(f.listenSubmissions.map(e => e.started_at)).size, 1);
   assert.equal(f.scrobbles.filter(s => s.submission).length, 1);
@@ -1028,16 +1028,16 @@ test('the last fraction of a minute survives a paused final timeupdate', () => {
   assert.equal(f.listenSubmissions.at(-1).listened_seconds, 120);
 });
 
-test('a short song can scrobble on Navidrome before it qualifies on Listen', () => {
+test('short songs also qualify at half duration', () => {
   const f = createPlayer();
   f.audio.duration = 40;
   f.playTrack({ id: 'short', title: 'Short', duration: 40 });
-  for (let second = 1; second <= 29; second++) f.tick(second);
-  f.tick(29.95);
-  assert.equal(f.scrobbles.filter(s => s.submission).length, 1);
+  for (let second = 1; second <= 19; second++) f.tick(second);
+  f.tick(19.95);
   assert.equal(f.listenSubmissions.length, 0);
-  f.tick(30);
-  assert.equal(f.listenSubmissions[0].listened_seconds, 30);
+  f.tick(20);
+  assert.equal(f.scrobbles.filter(s => s.submission).length, 1);
+  assert.equal(f.listenSubmissions[0].listened_seconds, 20);
 });
 
 test('Connect: el receptor reproduce la cola sin más órdenes y conserva el evento al transferir', async () => {
@@ -1071,10 +1071,10 @@ test('Connect: el receptor reproduce la cola sin más órdenes y conserva el eve
   assert.equal(player.getPlaybackState().isPlaying, true);
   assert.equal(player.getCurrentTrack().id, 'a');
   assert.equal(player.editQueue({kind:'remove', index:0, revision:calls[1].revision}, api), false);
-  for (let i=2; i<=40; i++) tv.tick(i);
+  for (let i=2; i<=150; i++) tv.tick(i);
   const snapshot = player.connectSnapshot();
   const dest = createPlayer();
-  assert.equal(dest.player.connectStart(snapshot, dest.api, 40, true), true);
+  assert.equal(dest.player.connectStart(snapshot, dest.api, 150, true), true);
   assert.equal(dest.player.connectEvent(), player.connectEvent());
   assert.deepEqual(Array.from(dest.player.getQueue().tracks, t=>t.id), ['a','x','b','c']);
   tv.media.finish();
